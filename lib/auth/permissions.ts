@@ -42,6 +42,8 @@ const PERMISSIONS = {
   "members:manage": { ownerOnly: true },
   // The tenant's Razorpay credentials. Owner-only here, in the API and in RLS (the API repository's migration 0034).
   "payments:manage": { ownerOnly: true },
+  // What the organization owes StoreForge for its plan (invoices, paying them). Owner-only here and in the API; the Platform Admin side is separate.
+  "billing:manage": { ownerOnly: true },
   // Products, categories, collections, inventory.
   "catalog:view": { module: "products", need: "read" },
   "catalog:manage": { module: "products", need: "write" },
@@ -54,6 +56,12 @@ const PERMISSIONS = {
   "tax:view": { module: "settings", need: "read" },
   "tax:manage": { module: "settings", need: "write" },
   "tax:report": { module: "orders", need: "read" },
+  // Discounts, campaigns, abandoned carts and every sales report are order data: they follow the orders module.
+  "marketing:view": { module: "orders", need: "read" },
+  "marketing:manage": { module: "orders", need: "write" },
+  // Google Analytics and other marketing connections are store settings (their identifiers are public, there is no secret).
+  "integrations:view": { module: "settings", need: "read" },
+  "integrations:manage": { module: "settings", need: "write" },
   "orders:view": { module: "orders", need: "read" },
   "orders:manage": { module: "orders", need: "write" },
   "customers:view": { module: "customers", need: "read" },
@@ -83,12 +91,17 @@ export const canManageCustomers = (a: Actor) => can(a, "customers:manage");
 export const canDeleteCustomers = (a: Actor) => can(a, "customers:delete");
 export const canManageMembers = (a: Actor) => can(a, "members:manage");
 export const canManagePayments = (a: Actor) => can(a, "payments:manage");
+export const canManageBilling = (a: Actor) => can(a, "billing:manage");
 export const canManageCarriers = (a: Actor) => can(a, "carriers:manage");
 export const canViewShipping = (a: Actor) => can(a, "shipping:view");
 export const canManageShipping = (a: Actor) => can(a, "shipping:manage");
 export const canViewTax = (a: Actor) => can(a, "tax:view");
 export const canManageTax = (a: Actor) => can(a, "tax:manage");
 export const canViewTaxReport = (a: Actor) => can(a, "tax:report");
+export const canViewMarketing = (a: Actor) => can(a, "marketing:view");
+export const canManageMarketing = (a: Actor) => can(a, "marketing:manage");
+export const canViewIntegrations = (a: Actor) => can(a, "integrations:view");
+export const canManageIntegrations = (a: Actor) => can(a, "integrations:manage");
 
 /** Members are stored with the broadest non-owner role; what they can actually do is decided by their permissions. */
 export const MEMBER_ROLE = "admin" as const satisfies Role;

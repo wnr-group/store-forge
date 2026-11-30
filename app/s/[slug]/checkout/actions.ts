@@ -11,10 +11,12 @@ import {
   placeOrderApi,
   reportRazorpayFailureApi,
   startRazorpayApi,
+  validateDiscountApi,
   verifyRazorpayApi,
 } from "@/lib/api/endpoints/checkout-api";
 import { AppError } from "@/lib/errors";
-import { addressSchema, lineSchema, methodSchema, placeOrderSchema, storeSlugSchema } from "@/lib/validations/checkout";
+import { clearCustomerSession, readCustomerToken } from "@/lib/customer/session";
+import { addressSchema, discountCodeSchema, lineSchema, methodSchema, placeOrderSchema, storeSlugSchema } from "@/lib/validations/checkout";
 import { parseInput } from "@/lib/validations/parse";
 
 /**
@@ -42,8 +44,16 @@ export async function shippingOptionsAction(input: unknown) {
 
 export async function quoteAction(input: unknown) {
   return run(async () => {
-    const v = parseInput(cartInput.extend({ shippingMethodId: z.string().uuid().optional() }), input);
-    return getQuoteApi(v.storeSlug, { address: v.address, lines: v.lines, paymentMethod: v.paymentMethod, shippingMethodId: v.shippingMethodId });
+    const v = parseInput(cartInput.extend({ shippingMethodId: z.string().uuid().optional(), discountCode: discountCodeSchema.optional(), customerEmail: z.string().trim().max(254).email().optional() }), input);
+    return getQuoteApi(v.storeSlug, { address: v.address, lines: v.lines, paymentMethod: v.paymentMethod, shippingMethodId: v.shippingMethodId, discountCode: v.discountCode, customerEmail: v.customerEmail });
+  });
+}
+
+/** Does this code work for this bag, and for how much? The API decides; an unusable code is a normal answer, not a failure. */
+export async function validateDiscountAction(input: unknown) {
+  return run(async () => {
+    const v = parseInput(z.object({ storeSlug: storeSlugSchema, code: discountCodeSchema, lines: z.array(lineSchema).min(1).max(50), customerEmail: z.string().trim().max(254).email().optional() }), input);
+    return validateDiscountApi(v.storeSlug, { code: v.code, lines: v.lines, customerEmail: v.customerEmail });
   });
 }
 
@@ -55,7 +65,16 @@ export async function placeOrderAction(input: unknown) {
         throw new AppError("VALIDATION", "Enter the billing address.", { billingAddress: "Enter the billing address." });
       }
       const { storeSlug, idempotencyKey, ...body } = v;
-      return placeOrderApi(storeSlug, { ...body, billingAddress: v.billingSameAsShipping ? undefined : v.billingAddress }, idempotencyKey);
+      // Browsing and the bag need no account; placing an order does. The token comes from the HttpOnly cookie, never from the browser's input.
+      const token = await readCustomerToken(storeSlug);
+      if (!token) throw new AppError("UNAUTHENTICATED", "Sign in or create an account to place your order.", undefined, "CUSTOMER_LOGIN_REQUIRED");
+      try {
+        return await placeOrderApi(storeSlug, { ...body, billingAddress: v.billingSameAsShipping ? undefined : v.billingAddress }, idempotencyKey, token);
+      } catch (error) {
+        // The session ended (expired, signed out elsewhere): drop the dead cookie so the next page asks for a sign-in.
+        if (error instanceof AppError && error.code === "UNAUTHENTICATED") await clearCustomerSession(storeSlug);
+        throw error;
+      }
     },
     { operation: "checkout.place" },
   );

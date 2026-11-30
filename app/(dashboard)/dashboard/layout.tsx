@@ -1,6 +1,7 @@
-import { getPublicBranding } from "@/services/platform-settings.service";
+import { brandProps, getPublicBranding } from "@/services/platform-settings.service";
 import Link from "next/link";
 import { ExternalLink, Settings } from "lucide-react";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { AppShell } from "@/components/dashboard/app-shell";
@@ -16,11 +17,14 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { UserMenu } from "@/components/dashboard/user-menu";
 import { ROUTES, SIDEBAR_COOKIE } from "@/config/app";
 import { canViewDashboard, ROLE_LABELS } from "@/lib/auth/permissions";
-import { hiddenNavHrefs } from "@/components/dashboard/nav-config";
+import { PlanNotice } from "@/components/billing/plan-notice";
+import { hiddenFeatureHrefs, hiddenNavHrefs } from "@/components/dashboard/nav-config";
+import { getMyEntitlements } from "@/services/billing.service";
 import { AppError } from "@/lib/errors";
 import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
 import { requireWorkspace } from "@/lib/tenant/context";
-import { getRequestStoreSlug } from "@/lib/tenant/request";
+import { hasStoreHost } from "@/lib/tenant/open-store";
+import { getRequestStoreSlug, isMainHostRequest } from "@/lib/tenant/request";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Server-side gate for every dashboard page: validated user, DB-verified
@@ -29,6 +33,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!canViewDashboard(active)) throw new AppError("FORBIDDEN", "You do not have access to this workspace.");
 
   const onStoreHost = Boolean(await getRequestStoreSlug());
+  // The main domain is the StoreForge platform, not a store owner's dashboard: an owner with a store is sent to it on their own store host.
+  // Only on the main site itself (Host = the root domain). A store host, or the server's own address while a server action renders this page
+  // internally (login does), must never be redirected: that broke the action's response stream.
+  if (!onStoreHost && (await isMainHostRequest()) && store && hasStoreHost({ slug: store.slug, publicId: active.tenant.publicId })) redirect(ROUTES.openStore);
   const name = (user.user_metadata?.full_name as string | undefined) ?? "";
   const email = user.email ?? "";
   const switcherProps = {
@@ -46,7 +54,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "1";
   // One source for the sidebar and the Ctrl+K palette, so they always list the same sections.
   const navKey = active.role === "owner" ? "owner" : "merchant";
-  const hiddenNav = hiddenNavHrefs(active);
+  // What the plan includes decides the menu and the notices. If it cannot be read nothing plan-gated is shown (fail closed); the API enforces the plan regardless.
+  const plan = await getMyEntitlements().catch(() => null);
+  const hiddenNav = [...hiddenNavHrefs(active), ...hiddenFeatureHrefs(plan)];
 
   return (
     <MerchantScope>
@@ -56,7 +66,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         hiddenNav={hiddenNav}
         homeHref={ROUTES.dashboard}
         defaultCollapsed={collapsed}
-        brandName={(await getPublicBranding()).platformName}
+        {...brandProps(await getPublicBranding())}
         switcher={{ full: <TenantSwitcher {...switcherProps} />, compact: <TenantSwitcher {...switcherProps} compact /> }}
         footer={{
           full: <UserMenu name={name} email={email} role={role}>{accountLink}</UserMenu>,
@@ -64,7 +74,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }}
         header={
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
-            <Breadcrumbs />
+            <div className="flex min-w-0 items-center gap-3">
+              <Breadcrumbs />
+            </div>
             <div className="flex items-center gap-2">
               {storeUrl && store ? (
                 <a
@@ -87,6 +99,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         }
       >
+        {plan ? <PlanNotice plan={plan} isOwner={active.role === "owner"} /> : null}
         {children}
       </AppShell>
     </MerchantScope>
