@@ -22,7 +22,15 @@ export type ApiEnvelope<T> = {
   error?: { code?: string; details?: unknown };
 };
 
-export type PageMeta = { page: number; limit: number; total: number; totalPages: number };
+export type PageMeta = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  /** Only on `GET /categories/:id/products`: the products in that category itself, and in it with everything inside it. Not affected by filters or paging. */
+  directCount?: number;
+  totalCount?: number;
+};
 
 export type ApiQuery = Record<string, string | number | boolean | null | undefined>;
 

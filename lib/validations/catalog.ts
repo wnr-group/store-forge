@@ -89,7 +89,12 @@ export const productInputSchema = z
     description: optionalText("Description", 20000),
     shortDescription: optionalText("Short description", 300),
     productType: optionalText("Product type", 80),
-    categoryId: z.uuid("Please select a valid category.").nullable().default(null),
+    /**
+     * The legacy single-category field: it means "the main category". NOT sent by the product form, which saves its categories
+     * separately (see `productCategoriesSchema`). Left out it stays out of the request, so the API keeps the product's categories;
+     * a `null` here would remove the main category.
+     */
+    categoryId: z.uuid("Please select a valid category.").nullable().optional(),
     collectionIds: z.array(z.uuid()).max(50).default([]),
     sku,
     price: moneyText("Price", { required: true, positive: true }),
@@ -145,11 +150,38 @@ export type ProductValues = z.output<typeof productInputSchema>;
 export const productStatusSchema = z.enum(PRODUCT_STATUSES);
 export const idsSchema = z.array(z.uuid()).min(1).max(100);
 
+export const CATEGORY_ORDER_MAX = 100_000;
+
+export const MAX_CATEGORIES_PER_PRODUCT = 50;
+
+/** The categories of one product: the whole set, and which of them is the main one. */
+export const productCategoriesSchema = z
+  .object({
+    categoryIds: z.array(z.uuid("Please select valid categories.")).max(MAX_CATEGORIES_PER_PRODUCT, `At most ${MAX_CATEGORIES_PER_PRODUCT} categories per product.`).default([]),
+    primaryCategoryId: z.uuid("Please select a valid main category.").nullable().default(null),
+  })
+  .superRefine((v, ctx) => {
+    if (v.primaryCategoryId && !v.categoryIds.includes(v.primaryCategoryId))
+      ctx.addIssue({ code: "custom", path: ["primaryCategoryId"], message: "The main category must be one of the selected categories." });
+  })
+  .transform((v) => ({ ...v, categoryIds: [...new Set(v.categoryIds)] }));
+export type ProductCategoriesInput = z.input<typeof productCategoriesSchema>;
+
 export const categoryInputSchema = z.object({
   name: trimmed("Category name", 80),
   slug: catalogSlugSchema.optional(),
   description: optionalText("Description", 1000),
   parentId: z.uuid("Please select a valid parent category.").nullable().default(null),
+  /** Position among the categories with the same parent, lowest first. */
+  displayOrder: z
+    .number({ error: "Display order must be a whole number." })
+    .int("Display order must be a whole number.")
+    .min(0, "Display order must be 0 or higher.")
+    .max(CATEGORY_ORDER_MAX, `Display order must be at most ${CATEGORY_ORDER_MAX}.`)
+    .default(0),
+  isActive: z.boolean({ error: "Choose whether the category is active." }).default(true),
+  /** Storage path of the category image (uploaded first, see `scope: "category"`), or null for none. */
+  imagePath: z.string().max(300).nullable().default(null),
 });
 export type CategoryInput = z.input<typeof categoryInputSchema>;
 

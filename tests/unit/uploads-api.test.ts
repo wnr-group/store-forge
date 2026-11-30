@@ -27,6 +27,21 @@ describe("requestUploadsAction", () => {
     expect(res).toMatchObject({ ok: true, data: [target] });
   });
 
+  it("accepts the category scope with the category id, under the catalog permission", async () => {
+    const { requestUploadsAction } = await import("@/app/(dashboard)/dashboard/uploads/actions");
+    const res = await requestUploadsAction({ scope: "category", ownerId: OWNER, files: [file] });
+    expect(requireActiveTenant).toHaveBeenCalledWith("catalog:manage");
+    expect(requestSigned).toHaveBeenCalledWith(TENANT, { scope: "category", ownerId: OWNER, files: [file] });
+    expect(res).toMatchObject({ ok: true, data: [target] });
+  });
+
+  it("needs the category id, and does not allow video, for a category image", async () => {
+    const { requestUploadsAction } = await import("@/app/(dashboard)/dashboard/uploads/actions");
+    expect((await requestUploadsAction({ scope: "category", files: [file] })).ok).toBe(false);
+    expect((await requestUploadsAction({ scope: "category", ownerId: OWNER, files: [{ type: "video/mp4", size: 5 }] })).ok).toBe(false);
+    expect(requestSigned).not.toHaveBeenCalled();
+  });
+
   it("needs store:manage for the store logo and sends no ownerId", async () => {
     const { requestUploadsAction } = await import("@/app/(dashboard)/dashboard/uploads/actions");
     await requestUploadsAction({ scope: "store", ownerId: OWNER, files: [file] });

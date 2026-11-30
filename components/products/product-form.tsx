@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { Loader2, Trash2 } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-import { createProductAction, deleteProductsAction, updateProductAction } from "@/app/(dashboard)/dashboard/products/actions";
+import { createProductAction, deleteProductsAction, setProductCategoriesAction, updateProductAction } from "@/app/(dashboard)/dashboard/products/actions";
+import { CategoryMultiSelect } from "@/components/categories/category-multi-select";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useReportFormState, type FormState } from "@/components/shared/embedded-form";
+import { FieldLabel } from "@/components/shared/field-label";
 import { FormField } from "@/components/shared/form-field";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -18,7 +20,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ROUTES } from "@/config/app";
+import type { PickerCategory } from "@/lib/categories/picker";
+import { EMPTY_SELECTION, sameSelection, selectionFromAssigned, toCategoriesPayload, type Selection } from "@/lib/categories/selection";
 import { minorToInput } from "@/lib/money";
+import { saveProductWithCategories } from "@/lib/products/save-flow";
 import { GST_RATES_BPS, rateLabel } from "@/lib/tax/rates";
 import { useFormErrors } from "@/lib/forms/use-form-errors";
 import { cn } from "@/lib/utils";
@@ -34,7 +39,8 @@ type Values = {
   shortDescription: string;
   description: string;
   productType: string;
-  categoryId: string;
+  /** The categories of the product, saved apart from the product itself (see `saveProductWithCategories`). */
+  categories: Selection;
   collectionIds: string[];
   sku: string;
   price: string;
@@ -55,7 +61,10 @@ type Values = {
 type Props = {
   mode: "create" | "edit";
   currency: string;
-  categories: { id: string; label: string }[];
+  /** Every category, flat, for the category selector. */
+  categories: PickerCategory[];
+  /** The categories the product is in now (editing), as the API lists them. */
+  initialCategories?: { id: string; isPrimary: boolean }[];
   collections: { id: string; name: string }[];
   initial?: ProductDetail;
   canDelete: boolean;
@@ -66,9 +75,17 @@ type Props = {
   embedded?: { onCreated: (id: string, status: "draft" | "active") => void; onCancel: () => void; onStateChange?: (state: FormState) => void };
 };
 
-function toValues(currency: string, d?: ProductDetail): Values {
+/** What the form starts with for a product: the categories the API lists, or (if it lists none) the product's main category. */
+function initialSelectionOf(d: ProductDetail | undefined, assigned: { id: string; isPrimary: boolean }[] | undefined): Selection {
+  if (!d) return EMPTY_SELECTION;
+  const fromApi = selectionFromAssigned(assigned ?? []);
+  if (fromApi.ids.length === 0 && d.product.categoryId) return { ids: [d.product.categoryId], primaryId: d.product.categoryId };
+  return fromApi;
+}
+
+function toValues(currency: string, d: ProductDetail | undefined, categories: Selection): Values {
   if (!d) {
-    return { name: "", slug: "", shortDescription: "", description: "", productType: "", categoryId: "", collectionIds: [], sku: "", price: "", compareAtPrice: "", cost: "", trackInventory: true, quantity: "0", lowStockThreshold: "5", weightGrams: "0", taxRateBps: "", hsnCode: "", status: "draft", options: [], variants: [], images: [] };
+    return { name: "", slug: "", shortDescription: "", description: "", productType: "", categories, collectionIds: [], sku: "", price: "", compareAtPrice: "", cost: "", trackInventory: true, quantity: "0", lowStockThreshold: "5", weightGrams: "0", taxRateBps: "", hsnCode: "", status: "draft", options: [], variants: [], images: [] };
   }
   const p = d.product;
   const pathById = new Map(d.images.map((i) => [i.id, i.storagePath]));
@@ -78,7 +95,7 @@ function toValues(currency: string, d?: ProductDetail): Values {
     shortDescription: p.shortDescription ?? "",
     description: p.description ?? "",
     productType: p.productType ?? "",
-    categoryId: p.categoryId ?? "",
+    categories,
     collectionIds: d.collectionIds,
     sku: p.sku ?? "",
     price: minorToInput(p.priceMinor, currency),
@@ -106,10 +123,16 @@ function toValues(currency: string, d?: ProductDetail): Values {
   };
 }
 
-export function ProductForm({ mode, currency, categories, collections, initial, canDelete, embedded }: Props) {
+export function ProductForm({ mode, currency, categories, initialCategories, collections, initial, canDelete, embedded }: Props) {
   const router = useRouter();
   const [productId] = useState(() => initial?.product.id ?? uuid());
-  const defaults = useMemo(() => toValues(currency, initial), [currency, initial]);
+  const initialSelection = useMemo(() => initialSelectionOf(initial, initialCategories), [initial, initialCategories]);
+  const defaults = useMemo(() => toValues(currency, initial, initialSelection), [currency, initial, initialSelection]);
+  // What the server has for this product's categories (it changes once they are saved), and whether the product exists yet.
+  const [savedSelection, setSavedSelection] = useState<Selection>(initialSelection);
+  const [exists, setExists] = useState(mode === "edit");
+  // The product was saved but its categories were not: what to tell the user, and how the save should finish once they are.
+  const [categoriesFailure, setCategoriesFailure] = useState<{ message: string; created: boolean; status: "draft" | "active" } | null>(null);
   const { register, control, setValue, getValues, formState } = useForm<Values>({ defaultValues: defaults });
   const { errors, formError, setFormError, pending, validate, validateField, clear, fail, submit: send } = useFormErrors();
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -132,7 +155,7 @@ export function ProductForm({ mode, currency, categories, collections, initial, 
       description: values.description,
       shortDescription: values.shortDescription,
       productType: values.productType,
-      categoryId: values.categoryId || null,
+      // No `categoryId`: the categories are saved on their own, and a missing field leaves them as they are.
       collectionIds: values.collectionIds,
       sku: values.sku,
       price: values.price,
@@ -166,19 +189,56 @@ export function ProductForm({ mode, currency, categories, collections, initial, 
       setFormError("Remove the images that failed to upload, or upload them again.");
       return;
     }
+    const selection = getValues("categories");
+    const creating = !exists;
+    setCategoriesFailure(null);
     send(async () => {
-      const result = await (mode === "create" ? createProductAction(payload) : updateProductAction(payload));
-      if (!result.ok) {
-        fail(result);
+      // Two requests: the product, then its categories (only when they changed). Each outcome is handled on its own.
+      const outcome = await saveProductWithCategories({
+        saveProduct: () => (creating ? createProductAction(payload) : updateProductAction(payload)),
+        saveCategories: sameSelection(selection, savedSelection) ? null : () => setProductCategoriesAction(productId, toCategoriesPayload(selection)),
+      });
+      if (outcome.kind === "product-failed") {
+        fail(outcome.failure);
         return;
       }
-      toast.success(mode === "create" ? "Product created" : "Changes saved");
+      // The product exists now: a later Save updates it, and a retry only needs the categories.
+      setExists(true);
       setValue("images", getValues("images").map((i) => ({ ...i, saved: i.status === "done" })));
-      if (mode === "create") {
-        if (embedded) embedded.onCreated(productId, payload.status);
-        else router.replace(`${ROUTES.products}/${productId}`);
+      if (outcome.kind === "categories-failed") {
+        if (outcome.failure.code === "UNAUTHENTICATED") fail(outcome.failure);
+        else setCategoriesFailure({ message: outcome.failure.error, created: creating, status: payload.status });
+        return;
       }
-      else router.refresh();
+      if (outcome.categories === "saved") setSavedSelection(selection);
+      finish(creating, payload.status);
+    });
+  }
+
+  /** What follows a completed save: say so, then open the new product, tell the theme editor, or reload an edited one. */
+  function finish(created: boolean, status: "draft" | "active") {
+    toast.success(created ? "Product created" : "Changes saved");
+    if (created) {
+      if (embedded) embedded.onCreated(productId, status);
+      else router.replace(`${ROUTES.products}/${productId}`);
+    } else router.refresh();
+  }
+
+  /** Sends the categories again after a failure. The request replaces the whole set, so repeating it is safe. */
+  function retryCategories() {
+    if (!categoriesFailure) return;
+    const selection = getValues("categories");
+    const { created, status } = categoriesFailure;
+    send(async () => {
+      const result = await setProductCategoriesAction(productId, toCategoriesPayload(selection));
+      if (!result.ok) {
+        if (result.code === "UNAUTHENTICATED") fail(result);
+        else setCategoriesFailure({ message: result.error, created, status });
+        return;
+      }
+      setSavedSelection(selection);
+      setCategoriesFailure(null);
+      finish(created, status);
     });
   }
 
@@ -195,6 +255,16 @@ export function ProductForm({ mode, currency, categories, collections, initial, 
       {formError ? (
         <div role="alert" className="mb-4 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-sm text-error">
           {formError}
+        </div>
+      ) : null}
+      {categoriesFailure ? (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-error/30 bg-error/5 px-3 py-2 text-sm text-error">
+          <p className="min-w-0">
+            {categoriesFailure.created ? "The product was created, but its categories could not be saved" : "Your changes were saved, but the categories could not be updated"}: {categoriesFailure.message}
+          </p>
+          <Button type="button" variant="outline" className="h-8 shrink-0" onClick={retryCategories} disabled={pending}>
+            {pending ? <Loader2 className="animate-spin" aria-hidden /> : null} Retry saving categories
+          </Button>
         </div>
       ) : null}
 
@@ -328,14 +398,13 @@ export function ProductForm({ mode, currency, categories, collections, initial, 
           </SectionCard>
 
           <SectionCard title="Organization">
-            <FormField id="categoryId" label="Category" optional error={err("categoryId")}>
-              <NativeSelect id="categoryId" {...reg("categoryId")} aria-invalid={Boolean(err("categoryId"))} aria-describedby="categoryId-msg" disabled={disabled}>
-                <option value="">Uncategorised</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </NativeSelect>
-            </FormField>
+            <div className="space-y-1.5">
+              <FieldLabel label="Categories" htmlFor="categories" optional />
+              <CategoryMultiSelect id="categories" rows={categories} value={v.categories} onChange={(next) => setValue("categories", next, { shouldDirty: true })} disabled={disabled} describedBy="categories-msg" />
+              <p id="categories-msg" className="text-xs text-muted-foreground">
+                A product can be in several categories. The main one is shown with the product in lists and used for related products.
+              </p>
+            </div>
             <FormField id="productType" label="Product type" optional error={err("productType")}>
               <Input id="productType" {...reg("productType")} aria-invalid={Boolean(err("productType"))} aria-describedby="productType-msg" placeholder="e.g. T-shirt" disabled={disabled} />
             </FormField>
