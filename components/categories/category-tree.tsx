@@ -82,7 +82,7 @@ export function CategoryTree({ rows, expanded, canManage, canDelete, busyId, ...
     <div className="overflow-hidden rounded-lg border bg-card">
       <div aria-hidden className={cn("hidden grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-b bg-muted/40 px-3 py-2 text-xs font-medium text-muted-foreground md:grid", ROW_COLUMNS)}>
         <span>Name</span>
-        <span>Handle</span>
+        <span>Slug</span>
         <span className="text-right">Products</span>
         <span>Status</span>
         <span className="text-right">Order</span>
