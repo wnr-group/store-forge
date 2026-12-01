@@ -53,7 +53,7 @@ export type ProductDetail = {
 
 const SORT_BY = { created: "createdAt", name: "name", price: "price" } as const;
 
-const toListRow = (p: ProductListItemApi): ProductRow => ({
+export const toListRow = (p: ProductListItemApi): ProductRow => ({
   ...p,
   status: p.status as Product["status"],
   updatedAt: new Date(p.updatedAt),
@@ -259,4 +259,11 @@ export async function readQuickEdit(id: string): Promise<QuickEditProduct> {
   const { tenant } = await requireActiveTenant();
   const [detail, store] = await Promise.all([getProductApi(tenant.id, id), getStoreApi(tenant.id)]);
   return toQuickEdit(detail, store.currency);
+}
+
+/** Products that could still be added to a category: matching `search`, and not in that category themselves. One page, by name. */
+export async function findProductsToAdd(categoryId: string, search: string): Promise<ProductRow[]> {
+  const { tenant } = await requireActiveTenant("catalog:manage");
+  const { items } = await listProductsApi(tenant.id, { page: 1, limit: 20, search: search || undefined, excludeCategory: categoryId, sortBy: "name", sortOrder: "asc" });
+  return items.map(toListRow);
 }

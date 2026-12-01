@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ROUTES } from "@/config/app";
 import { run } from "@/lib/actions/run";
-import { idsSchema, productInputSchema, productStatusSchema } from "@/lib/validations/catalog";
+import { idsSchema, productCategoriesSchema, productInputSchema, productStatusSchema } from "@/lib/validations/catalog";
 import { parseInput } from "@/lib/validations/parse";
+import { setProductCategories } from "@/services/product-category.service";
 import { buildQuickEditPayload, createProduct, deleteProducts, duplicateProduct, getProductForQuickEdit, readQuickEdit, setProductsStatus, updateProduct } from "@/services/product.service";
 import { invalidateStorefront } from "@/lib/storefront/cache";
 
@@ -33,6 +34,22 @@ export async function updateProductAction(input: unknown) {
     await refresh();
     revalidatePath(`${ROUTES.products}/${values.id}`);
     return result;
+  });
+}
+
+/**
+ * Saves which categories a product is in, apart from the product's own fields: the whole set, and which one is the main category.
+ * Repeating it with the same input changes nothing, so a failed attempt can simply be retried.
+ */
+export async function setProductCategoriesAction(productId: unknown, input: unknown) {
+  return run(async () => {
+    const id = parseInput(z.uuid(), productId);
+    const values = parseInput(productCategoriesSchema, input);
+    const assigned = await setProductCategories(id, values);
+    await refresh();
+    revalidatePath(`${ROUTES.products}/${id}`);
+    revalidatePath(ROUTES.categories);
+    return { count: assigned.length };
   });
 }
 

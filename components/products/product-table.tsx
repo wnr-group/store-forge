@@ -1,16 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy, Eye, EyeOff, ImageIcon, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteProductsAction,
   duplicateProductAction,
   setProductsStatusAction,
 } from "@/app/(dashboard)/dashboard/products/actions";
+import { Thumb, StockCell } from "@/components/products/product-cells";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -26,30 +26,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ROUTES } from "@/config/app";
 import { formatDate } from "@/lib/format-date";
 import { formatMoney } from "@/lib/money";
-import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
 import type { ProductRow } from "@/services/product.service";
 
 type Props = { rows: ProductRow[]; currency: string; /** The store's timezone, for the "Updated" dates. */ timezone: string; canManage: boolean; canDelete: boolean };
-
-function Thumb({ path, name }: { path: string | null; name: string }) {
-  const src = publicImageUrl(path);
-  // A failed load (storage hiccup, deleted file) falls back to the placeholder instead of a broken-image glyph.
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted text-muted-foreground">
-      {src && !failed ? <Image src={src} alt={name} fill sizes="40px" className="object-cover" onError={() => setFailed(true)} /> : <ImageIcon className="size-4" aria-hidden />}
-    </span>
-  );
-}
-
-function StockCell({ row }: { row: ProductRow }) {
-  if (!row.trackInventory) return <span className="text-muted-foreground">Not tracked</span>;
-  const variants = row.hasVariants ? ` · ${row.variantCount} variant${row.variantCount === 1 ? "" : "s"}` : "";
-  if (row.stock <= 0) return <StatusBadge tone="danger">Out of stock{variants}</StatusBadge>;
-  if (row.stock <= row.lowStockThreshold) return <StatusBadge tone="warning">{`Low · ${row.stock}${variants}`}</StatusBadge>;
-  return <span className="tabular-nums">{row.stock} in stock{variants}</span>;
-}
 
 export function ProductTable({ rows, currency, timezone, canManage, canDelete }: Props) {
   const router = useRouter();

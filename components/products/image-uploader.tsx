@@ -27,11 +27,11 @@ export type ImageItem = {
 type Props = {
   value: ImageItem[];
   onChange: (next: ImageItem[] | ((prev: ImageItem[]) => ImageItem[])) => void;
-  scope: "product" | "collection" | "store";
+  scope: "product" | "collection" | "category" | "store";
   ownerId?: string;
   max: number;
   disabled?: boolean;
-  /** Single-image mode (collection image / store logo). */
+  /** Single-image mode (collection or category image / store logo). */
   single?: boolean;
   label?: string;
 };
