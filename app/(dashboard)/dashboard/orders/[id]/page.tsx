@@ -24,9 +24,9 @@ function Address({ title, a }: { title: string; a: OrderAddressApi | null }) {
   return (
     <SectionCard title={title}>
       {a ? (
-        <address className="space-y-0.5 text-sm not-italic">
+        <address className="min-w-0 space-y-0.5 text-sm not-italic [overflow-wrap:anywhere]">
           <p className="font-medium">{a.fullName}</p>
-          <p>{[a.line1, a.line2].filter(Boolean).join(", ")}</p>
+          <p>{[a.line1, a.line2].filter(Boolean).join(", ").replace(/,(?=\S)/g, ", ")}</p>
           <p>
             {a.city}, {a.state} {a.postalCode}
           </p>
@@ -146,14 +146,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </SectionCard>
         </div>
 
-        <div className="grid gap-5">
+        <div className="grid min-w-0 gap-5">
           {canManage ? (
             <SectionCard title="Actions">
               <OrderActions orderId={order.id} status={order.status} paymentMethod={order.paymentMethod} paymentStatus={order.paymentStatus} fulfillmentStatus={order.fulfillmentStatus} nextStatuses={order.nextStatuses} canBookShipment />
             </SectionCard>
           ) : null}
           <SectionCard title="Customer">
-            <div className="space-y-0.5 text-sm">
+            <div className="min-w-0 space-y-0.5 text-sm [overflow-wrap:anywhere]">
               <p className="font-medium">{order.customerName ?? "Guest"}</p>
               <p className="text-muted-foreground">{order.customerEmail ?? "—"}</p>
               <p className="text-muted-foreground">{order.customerPhone ?? "—"}</p>
