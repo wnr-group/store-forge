@@ -118,7 +118,8 @@ describe("regression and scope [layer:FE]", () => {
     // "no workspace" notice (requireWorkspace). Every exported entry point checked above is unchanged.
     // The other: host.ts lets /auth/handoff (the sign-in handoff to a store owner's own host) through as an app path instead of a storefront page; request.ts gains isStoreHostRequest (Host-based; its existing export is unchanged).
     const changedExisting = git("diff", "--name-only", "--diff-filter=MDR", "origin/main", "--", "lib/tenant").split("\n").filter(Boolean);
-    expect(changedExisting.filter((f) => f !== "lib/tenant/context.ts" && f !== "lib/tenant/host.ts" && f !== "lib/tenant/request.ts")).toEqual([]);
+    // The other allowed change is api-workspace.ts: its store mapper also reads the SEO title and description the API now returns.
+    expect(changedExisting.filter((f) => f !== "lib/tenant/context.ts" && f !== "lib/tenant/api-workspace.ts" && f !== "lib/tenant/host.ts" && f !== "lib/tenant/request.ts")).toEqual([]);
   });
 });
 
