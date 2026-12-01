@@ -35,6 +35,11 @@ export type Category = {
   name: string;
   slug: string;
   description: string | null;
+  /** Object path in the `products` bucket: `{tenant_id}/categories/{id}/...` */
+  imagePath: string | null;
+  /** Position among the categories with the same parent, lowest first. */
+  displayOrder: number;
+  isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
 };

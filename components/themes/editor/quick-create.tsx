@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { listCategoryChoicesAction, listCategoryRowsAction } from "@/app/(dashboard)/dashboard/categories/actions";
+import { listCategoryRowsAction } from "@/app/(dashboard)/dashboard/categories/actions";
 import { listProductOptionsAction } from "@/app/(dashboard)/dashboard/collections/actions";
 import { readQuickEditAction } from "@/app/(dashboard)/dashboard/products/actions";
 import { blankCategory, CategoryForm } from "@/components/categories/category-form";
@@ -38,12 +38,12 @@ export function QuickCreate({ kind, canEdit, currency, collections, onClose, onC
 
   // The pickers each form needs, read when the dialog opens (the store may have changed since the editor did).
   const productChoices = useQuery({
-    queryKey: ["category-choices"],
+    queryKey: ["category-rows", "product"],
     enabled: kind === "product",
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => {
-      const result = await listCategoryChoicesAction();
+      const result = await listCategoryRowsAction();
       if (!result.ok) throw new Error(result.error);
       return result.data!;
     },

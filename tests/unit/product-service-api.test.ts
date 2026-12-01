@@ -92,6 +92,28 @@ describe("products in API mode", () => {
     expect(requireActiveTenant).toHaveBeenCalledWith("catalog:manage");
   });
 
+  it("sends no categoryId when the form leaves it out, so saving a product cannot clear its categories", async () => {
+    const { productInputSchema } = await import("@/lib/validations/catalog");
+    const { createProduct, updateProduct } = await import("@/services/product.service");
+    const parsed = productInputSchema.parse({ id: PID, name: "Tee", price: "10.00", quantity: "1" });
+    api.create.mockResolvedValue(detail);
+    await createProduct(parsed);
+    await updateProduct(parsed);
+    // JSON.stringify is what goes over the wire: an absent field and a null are different to the API.
+    expect(JSON.stringify(api.create.mock.calls.at(-1)?.[1])).not.toContain("categoryId");
+    expect(JSON.stringify(api.update.mock.calls.at(-1)?.[2])).not.toContain("categoryId");
+  });
+
+  it("finds the products that could be added to a category: matching a search, by name, without that category", async () => {
+    api.list.mockResolvedValue({ items: [], meta: { page: 1, limit: 20, total: 0, totalPages: 1 } });
+    const { findProductsToAdd } = await import("@/services/product.service");
+    await findProductsToAdd("cat-1", "tee");
+    expect(requireActiveTenant).toHaveBeenCalledWith("catalog:manage");
+    expect(api.list).toHaveBeenLastCalledWith(tenant.id, expect.objectContaining({ page: 1, limit: 20, search: "tee", excludeCategory: "cat-1", sortBy: "name", sortOrder: "asc" }));
+    await findProductsToAdd("cat-1", "");
+    expect(api.list).toHaveBeenLastCalledWith(tenant.id, expect.objectContaining({ search: undefined, excludeCategory: "cat-1" }));
+  });
+
   it("still rejects an inconsistent variant before calling the API", async () => {
     const { createProduct } = await import("@/services/product.service");
     const bad = { ...(values as object), variants: [{ options: { Size: "XL" }, price: "1", quantity: 1, isActive: true }] } as never;

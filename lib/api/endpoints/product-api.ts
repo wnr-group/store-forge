@@ -77,6 +77,8 @@ export type ProductListApiQuery = {
   search?: string;
   status?: string;
   category?: string;
+  /** Leave out the products that are in this category themselves (to find what could still be added to it). */
+  excludeCategory?: string;
   stock?: string;
   sortBy?: "createdAt" | "name" | "price";
   sortOrder?: "asc" | "desc";

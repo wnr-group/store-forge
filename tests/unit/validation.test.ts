@@ -27,7 +27,15 @@ const product = (over: Record<string, unknown> = {}) => ({ id: uuid(1), name: "C
 describe("productInputSchema", () => {
   it("accepts a minimal product and normalises optional fields to null", () => {
     const v = productInputSchema.parse(product({ description: "   ", sku: "" }));
-    expect(v).toMatchObject({ name: "Classic tee", description: null, sku: null, compareAtPrice: null, quantity: 10, status: "draft", categoryId: null });
+    expect(v).toMatchObject({ name: "Classic tee", description: null, sku: null, compareAtPrice: null, quantity: 10, status: "draft" });
+  });
+
+  it("leaves the legacy categoryId out when it is not sent (so a save cannot clear a product's categories), and keeps an explicit one", () => {
+    const left = productInputSchema.parse(product());
+    expect("categoryId" in left && left.categoryId !== undefined).toBe(false);
+    expect(JSON.stringify(left)).not.toContain("categoryId");
+    expect(productInputSchema.parse(product({ categoryId: null })).categoryId).toBeNull();
+    expect(productInputSchema.parse(product({ categoryId: uuid(9) })).categoryId).toBe(uuid(9));
   });
 
   it.each([
