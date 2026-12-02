@@ -1,14 +1,19 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { themeToStyle } from "@/lib/templates/engine/theme-style";
 import type { SectionProps } from "..";
 import { SHELL } from "./ui";
 
-/** Sport announcement bar: a slim navy strip with centred, semi-bold white text. */
+/** Sport announcement bar: a slim strip in the theme's dark band colour with centred, semi-bold text. A stock navy and white (or nothing set) follows the theme. */
 export function SportAnnouncementBar({ node, context, sectionId }: SectionProps) {
   const text = (node.settings?.text as string) ?? "";
   const link = (node.settings?.link as string) ?? "";
-  const backgroundColor = (node.settings?.backgroundColor as string) ?? "var(--primary)";
-  const textColor = (node.settings?.textColor as string) ?? "#ffffff";
+  const setBg = String(node.settings?.backgroundColor ?? "").trim().toLowerCase();
+  const setText = String(node.settings?.textColor ?? "").trim().toLowerCase();
+  const followsBg = !setBg || setBg === "#0d1033";
+  const t = themeToStyle(context.theme);
+  const backgroundColor = followsBg ? "var(--inverse, var(--primary))" : setBg;
+  const textColor = followsBg && (!setText || setText === "#ffffff") ? t["--inverse-foreground"] ?? "#ffffff" : String(node.settings?.textColor ?? "#ffffff");
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   if (!text) return null;

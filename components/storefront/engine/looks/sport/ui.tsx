@@ -25,7 +25,7 @@ export function SportTitle({ children, italic = true, bar = true, tone = "dark",
 export function SportEyebrow({ children, tone = "dark", className }: { children: React.ReactNode; tone?: "dark" | "light"; className?: string }) {
   if (!children) return null;
   return (
-    <p className={cn("flex items-center text-[12px] font-bold uppercase tracking-[0.16em]", tone === "dark" ? "text-secondary" : "text-white/90", className)}>
+    <p className={cn("flex items-center text-[12px] font-bold uppercase tracking-[0.16em]", tone === "dark" ? "text-[var(--secondary-ink,var(--secondary))]" : "text-white/90", className)}>
       <span aria-hidden className="mr-2.5 size-1.5 shrink-0 rounded-full bg-accent" />
       {children}
     </p>
@@ -35,7 +35,7 @@ export function SportEyebrow({ children, tone = "dark", className }: { children:
 /** "View all" link with an arrow, for the right of a section title. */
 export function ViewAll({ href, children = "View all", tone = "dark" }: { href: string; children?: React.ReactNode; tone?: "dark" | "light" }) {
   return (
-    <Link href={href} className={cn("group/va inline-flex items-center gap-2 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary", tone === "dark" ? "text-primary hover:text-secondary" : "text-white hover:text-accent")}>
+    <Link href={href} className={cn("group/va inline-flex items-center gap-2 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary", tone === "dark" ? "text-primary hover:text-[var(--secondary-ink,var(--secondary))]" : "text-white hover:text-accent")}>
       {children}
       <ArrowRight className="size-4 transition-transform duration-200 group-hover/va:translate-x-0.5" strokeWidth={2} aria-hidden />
     </Link>
@@ -44,7 +44,7 @@ export function ViewAll({ href, children = "View all", tone = "dark" }: { href: 
 
 const PILL = "inline-flex items-center justify-center gap-2.5 rounded-full text-[15px] font-semibold transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 export const PILL_DARK = cn(PILL, "h-14 bg-primary px-7 text-primary-foreground hover:bg-[var(--primary-hover,var(--primary))] focus-visible:outline-primary");
-export const PILL_YELLOW = cn(PILL, "h-14 bg-accent px-8 text-primary shadow-[0_10px_30px_-10px_rgba(251,200,38,0.7)] hover:brightness-95 focus-visible:outline-accent");
+export const PILL_YELLOW = cn(PILL, "h-14 bg-accent px-8 text-[var(--on-accent,var(--primary))] shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--accent)_70%,transparent)] hover:brightness-95 focus-visible:outline-accent");
 export const PILL_OUTLINE = cn(PILL, "h-12 border border-border bg-background px-6 text-primary hover:border-primary focus-visible:outline-primary");
 export const PILL_GHOST = cn(PILL, "h-14 border border-white/30 bg-white/10 px-7 text-white backdrop-blur-sm hover:bg-white/20 focus-visible:outline-white");
 

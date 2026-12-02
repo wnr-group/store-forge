@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { ImagePlaceholder } from "../../ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const ARROW = "grid size-10 place-items-center rounded-full bg-white/90 text-primary shadow-sm backdrop-blur transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+const ARROW = "grid size-10 place-items-center rounded-full bg-white/90 text-[var(--inverse,var(--primary))] shadow-sm backdrop-blur transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 
 /**
  * Sport product gallery: a vertical rail of thumbnails and a big rounded picture. Every picture stays mounted and only the
@@ -81,7 +81,7 @@ export function SportProductGallery({ paths, shown, onShow, name, soldOut }: { p
           return url ? <Image key={path} src={url} alt={i === index ? name : ""} aria-hidden={i !== index} fill priority={i === 0} sizes="(min-width: 1024px) 45vw, 100vw" className={cn("object-cover transition-opacity duration-500 motion-reduce:transition-none", i === index ? "opacity-100" : "opacity-0")} /> : null;
         })}
         <button type="button" onClick={() => viewer.current?.showModal()} aria-label="View full screen and zoom" className="absolute inset-0 cursor-zoom-in focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary" />
-        <span aria-hidden className="pointer-events-none absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/90 text-primary opacity-0 backdrop-blur transition-opacity duration-300 group-hover/stage:opacity-100">
+        <span aria-hidden className="pointer-events-none absolute right-4 top-4 grid size-9 place-items-center rounded-full bg-white/90 text-[var(--inverse,var(--primary))] opacity-0 backdrop-blur transition-opacity duration-300 group-hover/stage:opacity-100">
           <Maximize2 className="size-4" />
         </span>
         {soldOut ? <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-white px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-secondary">Sold out</span> : null}
@@ -93,7 +93,7 @@ export function SportProductGallery({ paths, shown, onShow, name, soldOut }: { p
             <button type="button" onClick={() => go(1)} aria-label="Next picture" className={cn(ARROW, "absolute right-3 top-1/2 hidden -translate-y-1/2 opacity-0 transition-opacity duration-300 group-hover/stage:opacity-100 focus-visible:opacity-100 lg:grid")}>
               <ChevronRight className="size-5" aria-hidden />
             </button>
-            <span className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold tabular-nums tracking-[0.12em] text-primary">
+            <span className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-bold tabular-nums tracking-[0.12em] text-[var(--inverse,var(--primary))]">
               {pad(index + 1)} / {pad(count)}
             </span>
           </>

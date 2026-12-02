@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, Laptop, LayoutTemplate, Loader2, Monitor, Palette, Search, Smartphone, Tablet } from "lucide-react";
+import { Check, Laptop, LayoutTemplate, Loader2, Palette, Search } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -22,7 +22,9 @@ import { INDUSTRY_LABELS, THEME_INDUSTRIES, type PreviewStoreData, type ThemeInd
 import { cn } from "@/lib/utils";
 import { PreviewModeNote, PreviewModeSwitch } from "./preview-mode-switch";
 import { PreviewLoader, useImagesReady } from "./preview-loader";
+import { PresetPicker } from "./preset-picker";
 import { PublishStatus, type DeployedDesign } from "./publish-status";
+import { DEVICES, groupsOf } from "./preview-shared";
 import { ThemeFrame, type Device } from "./theme-frame";
 
 const PAGE_SIZE = 9;
@@ -108,6 +110,8 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
   return (
     <div className="space-y-6">
       <CurrentThemeCard loading={current.isLoading} theme={currentTheme} updateAvailable={current.data?.updateAvailable ?? false} data={preview} canManage={canManage} />
+
+      {currentTheme ? <PresetPicker theme={currentTheme} canManage={canManage} data={preview} /> : null}
 
       <PublishStatus templates={templates.data} loading={templates.isLoading} failed={templates.isError} onRetry={() => void templates.refetch()} host={storeHost} url={storeUrl} canManage={canManage} deployed={deployed} theme={currentTheme} appliedVersion={current.data?.appliedVersion ?? null} data={data} />
 
@@ -234,14 +238,6 @@ function CurrentThemeCard({ loading, theme, updateAvailable, data, canManage }: 
   );
 }
 
-function groupsOf(documents: Record<string, Record<string, unknown> | undefined>) {
-  return {
-    header: (documents.group_header as unknown as TemplateDocument) ?? null,
-    footer: (documents.group_footer as unknown as TemplateDocument) ?? null,
-    announcement: (documents.group_announcement as unknown as TemplateDocument) ?? null,
-  };
-}
-
 function ThemeCard({ theme, data, canManage, onPreview, onApply }: { theme: ThemeSummary; data: PreviewStoreData; canManage: boolean; onPreview: () => void; onApply: () => void }) {
   // A card fetches and draws its live preview only once it is near the screen, so opening the page costs a few cards, not all nine.
   const [frameRef, near] = useNearScreen<HTMLDivElement>();
@@ -285,12 +281,6 @@ function ThemeCard({ theme, data, canManage, onPreview, onApply }: { theme: Them
     </motion.article>
   );
 }
-
-const DEVICES: { id: Device; label: string; icon: typeof Monitor }[] = [
-  { id: "desktop", label: "Desktop", icon: Monitor },
-  { id: "tablet", label: "Tablet", icon: Tablet },
-  { id: "mobile", label: "Mobile", icon: Smartphone },
-];
 
 function PreviewDialog({ slug, data, canManage, applying, isCurrent, onClose, onApply }: { slug: string | null; data: PreviewData; canManage: boolean; applying: boolean; isCurrent: boolean; onClose: () => void; onApply: (slug: string) => void }) {
   const detail = useThemeDetail(slug);

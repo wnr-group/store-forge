@@ -24,7 +24,7 @@ export function SportProductCard({ product, currency, href, tone = "light", prio
       {parts.image ? (
       <div className={cn("relative aspect-[4/5] overflow-hidden rounded-[1.25rem] border", dark ? "border-white/10 bg-white/5" : "border-border/70 bg-[var(--surface)]")}>
         {img ? <Image src={img} alt={product.name} fill priority={priority} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw" className={cn("object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04] motion-reduce:transition-none", soldOut && "opacity-60")} /> : <ImagePlaceholder className="absolute inset-0" />}
-        {parts.badge ? (soldOut ? <span className={BADGE}>Sold out</span> : off ? <span className={cn(BADGE, "bg-accent text-primary")}>Sale</span> : null) : null}
+        {parts.badge ? (soldOut ? <span className={BADGE}>Sold out</span> : off ? <span className={cn(BADGE, "bg-accent text-[var(--on-accent,var(--primary))]")}>Sale</span> : null) : null}
       </div>
       ) : null}
       <div className={cn("space-y-1 px-1", parts.image && "mt-3.5")}>

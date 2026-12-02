@@ -39,6 +39,53 @@ export function darken(hex: string, amount = 0.12): string {
   return `#${part(0)}${part(1)}${part(2)}`;
 }
 
+/** WCAG contrast ratio of two hex colours. */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const channel = (i: number) => {
+      const c = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Mixes `hex` towards `toward` by `amount` (0 to 1). */
+function mix(hex: string, toward: string, amount: number): string {
+  const part = (i: number) => {
+    const from = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+    const to = parseInt(toward.slice(1 + i * 2, 3 + i * 2), 16);
+    return Math.round(from + (to - from) * amount).toString(16).padStart(2, "0");
+  };
+  return `#${part(0)}${part(1)}${part(2)}`;
+}
+
+/**
+ * The colour of the dark bands (announcement bar, hero overlay, footer). It is the primary whenever the primary is dark, which
+ * is how every theme has always drawn them. On a palette whose primary is light (a dark storefront with a bright button
+ * colour) a band in the primary would carry unreadable text, so it becomes a deep shade of the secondary instead.
+ */
+export function inverseOf(primary: string, secondary: string | undefined): string {
+  if (readableOn(primary) === "#ffffff") return primary;
+  if (secondary && HEX.test(secondary)) return mix(secondary, "#000000", 0.55);
+  return "#111111";
+}
+
+/**
+ * `secondary` as TEXT on the page: itself when it reads on the background (contrast 4.5), otherwise nudged towards the
+ * text colour until it does. A palette whose secondary is a dark band colour on a dark page stays legible.
+ */
+export function secondaryInkOf(secondary: string, background: string, text: string): string {
+  if (contrastRatio(secondary, background) >= 4.5) return secondary;
+  for (let step = 1; step <= 10; step += 1) {
+    const candidate = mix(secondary, text, step / 10);
+    if (contrastRatio(candidate, background) >= 4.5) return candidate;
+  }
+  return text;
+}
+
 /** Accepts the stored theme document (`{ settings }`) or just its settings. */
 export function themeSettingsOf(theme: unknown): ThemeSettings | null {
   if (!theme || typeof theme !== "object") return null;
@@ -105,6 +152,17 @@ export function themeToStyle(theme: unknown): Record<string, string> {
   if (accent && HEX.test(accent)) {
     set("--accent", accent);
     set("--accent-foreground", readableOn(accent));
+  }
+  // Derived colours the sport look reads (`--inverse`, `--secondary-ink`, `--on-accent`). Each equals what the look used before
+  // whenever the palette already works, so only a palette that did not (a dark storefront) changes.
+  if (primary && HEX.test(primary)) {
+    const inverse = inverseOf(primary, secondary);
+    set("--inverse", inverse);
+    set("--inverse-foreground", readableOn(inverse));
+    if (accent && HEX.test(accent)) set("--on-accent", contrastRatio(primary, accent) >= 4.5 ? primary : readableOn(accent));
+  }
+  if (secondary && HEX.test(secondary) && background && HEX.test(background) && text && HEX.test(text)) {
+    set("--secondary-ink", secondaryInkOf(secondary, background, text));
   }
   const radius = style["--sf-button-radius"];
   if (radius) set("--radius", radius);

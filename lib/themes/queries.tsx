@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { checksFor, runDraftChecks, signatureOf, type DraftCheck } from "@/lib/themes/editor/draft-checks";
 import type { PresentationSummary } from "./types";
 import {
+  applyPresetAction,
   applyThemeAction,
   getCurrentThemeAction,
   getThemeAction,
@@ -12,6 +13,7 @@ import {
   checkDraftsAction,
   listPickerProductsAction,
   listPresentationsAction,
+  listPresetsAction,
   listTemplatesAction,
   listThemesAction,
   publishPresentationAction,
@@ -45,6 +47,7 @@ export const themeKeys = {
   list: (q: object) => ["themes", "list", q] as const,
   detail: (slug: string) => ["themes", "detail", slug] as const,
   current: ["themes", "current"] as const,
+  presets: (themeId: string) => ["themes", "presets", themeId] as const,
   templates: ["themes", "templates"] as const,
   versions: (id: string) => ["themes", "versions", id] as const,
   presentations: ["themes", "presentations"] as const,
@@ -154,5 +157,17 @@ export function useResetPresentation() {
   return useMutation({
     mutationFn: async (productId: string) => unwrap(await resetPresentationAction(productId)),
     onSuccess: () => client.invalidateQueries({ queryKey: themeKeys.presentations }),
+  });
+}
+
+/** The ready-made looks of one theme (with their tokens, so cards can preview them). */
+export const usePresets = (themeId: string | null) =>
+  useQuery({ queryKey: themeKeys.presets(themeId ?? ""), enabled: Boolean(themeId), staleTime: 5 * 60_000, queryFn: async () => unwrap(await listPresetsAction(themeId)) });
+
+export function useApplyPreset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { presetId: string; expectedRevision?: number }) => unwrap(await applyPresetAction(v)),
+    onSuccess: () => client.invalidateQueries({ queryKey: themeKeys.all }),
   });
 }

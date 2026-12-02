@@ -73,7 +73,7 @@ export function SportMainProduct({ node, context, sectionId }: SectionProps) {
         </div>
 
         <div className="sf-up flex min-w-0 flex-col gap-4" style={{ ["--d" as string]: "120ms" }}>
-          {product?.category ? <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-secondary">{product.category}</p> : null}
+          {product?.category ? <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--secondary-ink,var(--secondary))]">{product.category}</p> : null}
           {rest.map((id) => renderBlockComponent(blocks[id], ctx, id))}
           <div id="buy" className="scroll-mt-28 border-t border-border pt-6">
             {product ? <AddToBag product={product} selectedOptions={chosen} /> : null}

@@ -155,3 +155,33 @@ export type ProductPreview = {
   presentation: PresentationDetail | null;
   presentationError: string | null;
 };
+
+/** A ready-made look (colours, fonts, button shape, layout width) designed for one theme. `tokens` are theme-settings groups. */
+export type ThemePresetTokens = Partial<Record<"colors" | "typography" | "buttons" | "layout" | "productCards", Record<string, unknown>>>;
+
+/** A colour a preset writes into one section setting of a theme document (footer, announcement bar, bands). */
+export type SectionColorRule = { doc: "index" | "collection" | "product" | "group_header" | "group_footer" | "group_announcement"; type: string; key: string; value: string };
+
+export type ThemePreset = {
+  id: string;
+  presetKey: string;
+  name: string;
+  description: string;
+  version: number;
+  sortOrder: number;
+  previewImageUrl: string | null;
+  swatches: Record<string, string>;
+  tokens: ThemePresetTokens;
+  sectionColors: SectionColorRule[];
+  /** True for the preset last applied to this store's draft. */
+  isSelected: boolean;
+};
+
+/** The store's theme settings draft next to what is published. */
+export type ThemeConfiguration = {
+  theme: ThemeSummary | null;
+  selectedPreset: { id: string; presetKey: string; name: string; version: number } | null;
+  draft: { revision: number; document: Record<string, unknown>; updatedAt: string };
+  published: { versionNumber: number; publishedAt: string; document: Record<string, unknown> } | null;
+  hasUnpublishedChanges: boolean;
+};

@@ -4,11 +4,13 @@ import { listProductsApi } from "@/lib/api/endpoints/product-api";
 import { getStoreApi } from "@/lib/api/endpoints/store-api";
 import { listPagesApi } from "@/lib/api/endpoints/pages-api";
 import {
+  applyPresetApi,
   applyThemeApi,
   getCurrentThemeApi,
   getPreviewApi,
   getTemplateApi,
   getThemeApi,
+  listPresetsApi,
   listTemplatesApi,
   listThemesApi,
   listVersionsApi,
@@ -172,4 +174,15 @@ export async function getPreviewCollectionProducts(slug: string): Promise<Previe
   const { tenant } = await requireActiveTenant();
   const store = await getStoreApi(tenant.id);
   return getPublicCollectionApi(store.slug, slug).then((r) => r.products, () => null);
+}
+
+/** The ready-made looks of a theme. Reading is open to every member; applying one needs `store:manage`. */
+export async function getPresets(themeId: string) {
+  const { tenant } = await requireActiveTenant();
+  return listPresetsApi(tenant.id, themeId);
+}
+
+export async function applyPreset(presetId: string, expectedRevision?: number) {
+  const { tenant } = await requireActiveTenant("store:manage");
+  return applyPresetApi(tenant.id, presetId, expectedRevision);
 }

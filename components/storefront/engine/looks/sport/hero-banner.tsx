@@ -21,11 +21,11 @@ function TwoTone({ title }: { title: string }) {
 export function SportHeroBanner({ eyebrow, title, text, imageUrl, crumbs, sfProps }: { eyebrow?: string; title: string; text?: string; imageUrl?: string | null; crumbs?: { label: string; href?: string }[]; sfProps?: Record<string, string> }) {
   return (
     <section className={cn(SHELL, "pt-5 md:pt-6")} {...sfProps}>
-      <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-primary px-6 py-10 sm:px-10 md:px-14 md:py-16 lg:px-16 lg:py-20">
+      <div className="relative isolate overflow-hidden rounded-[1.75rem] bg-[var(--inverse,var(--primary))] px-6 py-10 sm:px-10 md:px-14 md:py-16 lg:px-16 lg:py-20">
         {imageUrl ? (
           <>
             <Image src={imageUrl} alt="" fill priority sizes="100vw" className="-z-20 object-cover object-[70%_30%]" />
-            <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--primary)_0%,color-mix(in_srgb,var(--primary)_92%,transparent)_38%,color-mix(in_srgb,var(--primary)_40%,transparent)_70%,transparent_100%)]" />
+            <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--inverse,var(--primary))_0%,color-mix(in_srgb,var(--inverse,var(--primary))_92%,transparent)_38%,color-mix(in_srgb,var(--inverse,var(--primary))_40%,transparent)_70%,transparent_100%)]" />
           </>
         ) : (
           <div aria-hidden className="absolute -right-24 -top-24 -z-10 size-[30rem] rounded-full bg-secondary/50 blur-3xl" />

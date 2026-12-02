@@ -44,7 +44,7 @@ export function SportPromotionalBanner({ node, context, sectionId }: SectionProp
               if (b.type === "button") {
                 return (
                   <div key={id} className="flex flex-wrap items-center gap-5" {...blockMarkers(id, isPreview, b)}>
-                    <Link href={String(st.link ?? "/") || "/"} className="inline-flex h-14 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-semibold text-primary shadow-[0_14px_34px_-12px_rgba(251,200,38,0.8)] transition-all hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    <Link href={String(st.link ?? "/") || "/"} className="inline-flex h-14 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-semibold text-[var(--on-accent,var(--primary))] shadow-[0_14px_34px_-12px_color-mix(in_srgb,var(--accent)_80%,transparent)] transition-all hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                       {String(st.label ?? "")}
                       <ArrowRight className="size-[18px]" strokeWidth={2} aria-hidden />
                     </Link>
@@ -56,7 +56,7 @@ export function SportPromotionalBanner({ node, context, sectionId }: SectionProp
             {!hasCopy && highlight ? <p className="max-w-lg text-[1.5rem] font-semibold leading-snug">{highlight}</p> : null}
             {!hasCopy ? (
               <div>
-                <Link href={href} className="inline-flex h-14 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-semibold text-primary">
+                <Link href={href} className="inline-flex h-14 items-center gap-2.5 rounded-full bg-accent px-8 text-[16px] font-semibold text-[var(--on-accent,var(--primary))]">
                   Shop now <ArrowRight className="size-[18px]" aria-hidden />
                 </Link>
               </div>
@@ -68,7 +68,7 @@ export function SportPromotionalBanner({ node, context, sectionId }: SectionProp
                 const st = blocks[id].settings ?? {};
                 return (
                   <li key={id} className="rounded-[1rem] border border-white/15 bg-white/10 p-6 backdrop-blur-sm">
-                    <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-primary">{i + 1}</span>
+                    <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-[var(--on-accent,var(--primary))]">{i + 1}</span>
                     <p className="mt-4 text-[20px] font-bold" style={HEADLINE_FONT}>
                       {String(st.title ?? "")}
                     </p>

@@ -76,13 +76,13 @@ export function SportHeroSlider({ slides, eyebrow, ctas, sfProps }: { slides: Sp
   const [first, rest] = splitHeading(slide.heading);
 
   return (
-    <section aria-roledescription="carousel" aria-label="Featured" className="relative isolate flex min-h-[max(28rem,calc(100svh-92px))] max-h-[60rem] lg:min-h-[max(30rem,calc(100svh-104px))] w-full flex-col overflow-hidden bg-primary text-white" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} {...sfProps}>
+    <section aria-roledescription="carousel" aria-label="Featured" className="relative isolate flex min-h-[max(28rem,calc(100svh-92px))] max-h-[60rem] lg:min-h-[max(30rem,calc(100svh-104px))] w-full flex-col overflow-hidden bg-[var(--inverse,var(--primary))] text-white" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} {...sfProps}>
       {slides.map((s, i) => (
         <div key={s.id} aria-hidden={i !== index} data-on={i === index} className={cn("absolute inset-0 -z-20 transition-opacity duration-700 motion-reduce:transition-none", i === index ? "opacity-100" : "opacity-0")}>
-          {s.src ? <Image src={s.src} alt={s.alt} fill {...(i === 0 ? { priority: true } : { loading: "eager" as const })} sizes="100vw" className="sf-photo object-cover object-[70%_center]" /> : <div className="absolute inset-0 bg-[linear-gradient(135deg,var(--primary),color-mix(in_srgb,var(--secondary)_70%,var(--primary)))]" />}
+          {s.src ? <Image src={s.src} alt={s.alt} fill {...(i === 0 ? { priority: true } : { loading: "eager" as const })} sizes="100vw" className="sf-photo object-cover object-[70%_center]" /> : <div className="absolute inset-0 bg-[linear-gradient(135deg,var(--inverse,var(--primary)),color-mix(in_srgb,var(--secondary)_70%,var(--inverse,var(--primary))))]" />}
         </div>
       ))}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--primary)_0%,color-mix(in_srgb,var(--primary)_90%,transparent)_38%,color-mix(in_srgb,var(--primary)_40%,transparent)_66%,transparent_88%)] max-md:bg-primary/70" />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--inverse,var(--primary))_0%,color-mix(in_srgb,var(--inverse,var(--primary))_90%,transparent)_38%,color-mix(in_srgb,var(--inverse,var(--primary))_40%,transparent)_66%,transparent_88%)] max-md:bg-[var(--inverse,var(--primary))]/70" />
 
       <div className={cn(SHELL, "relative flex flex-1 items-center py-10 lg:pl-[8%] xl:pl-[11%] lg:py-20 [@media(max-height:760px)]:py-6")}>
         <div key={slide.id} className="max-w-2xl">
@@ -122,7 +122,7 @@ export function SportHeroSlider({ slides, eyebrow, ctas, sfProps }: { slides: Sp
               { label: "Previous slide", icon: ArrowLeft, on: () => go(index - 1) },
               { label: "Next slide", icon: ArrowRight, on: () => go(index + 1) },
             ].map(({ label, icon: Icon, on }) => (
-              <button key={label} type="button" onClick={on} aria-label={label} className="flex size-11 items-center justify-center rounded-full bg-white text-primary transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:size-14">
+              <button key={label} type="button" onClick={on} aria-label={label} className="flex size-11 items-center justify-center rounded-full bg-white text-[var(--inverse,var(--primary))] transition-transform duration-200 hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:size-14">
                 <Icon className="size-5" strokeWidth={2} aria-hidden />
               </button>
             ))}

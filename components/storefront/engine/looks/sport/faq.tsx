@@ -33,7 +33,7 @@ export function SportFaq({ eyebrow, heading, subheading, ctaLabel, ctaLink, item
             return (
               <li key={item.id} className="border-b border-border">
                 <h3>
-                  <button type="button" onClick={() => setOpenId(open ? null : item.id)} aria-expanded={open} aria-controls={`faq-${item.id}`} className="flex w-full items-center justify-between gap-6 py-5 text-left text-[17px] font-bold text-primary transition-colors hover:text-secondary focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+                  <button type="button" onClick={() => setOpenId(open ? null : item.id)} aria-expanded={open} aria-controls={`faq-${item.id}`} className="flex w-full items-center justify-between gap-6 py-5 text-left text-[17px] font-bold text-primary transition-colors hover:text-[var(--secondary-ink,var(--secondary))] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
                     <span>{item.question}</span>
                     {open ? <Minus className="size-5 shrink-0" strokeWidth={1.75} aria-hidden /> : <Plus className="size-5 shrink-0" strokeWidth={1.75} aria-hidden />}
                   </button>
