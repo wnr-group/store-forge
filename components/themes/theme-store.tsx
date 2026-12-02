@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, Laptop, LayoutTemplate, Loader2, Palette, Search } from "lucide-react";
+import { Check, Laptop, LayoutTemplate, Loader2, Palette, Search, X } from "lucide-react";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -14,9 +14,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/app";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { ActionError, useApplyTheme, useCurrentTheme, useThemeDetail, useThemeList, useTemplates } from "@/lib/themes/queries";
+import { deploymentFromTemplates, pendingFromTemplates } from "@/lib/themes/editor/deployment";
 import { hasStoreProducts, previewData, type PreviewData, type PreviewMode } from "@/lib/themes/preview-data";
 import { INDUSTRY_LABELS, THEME_INDUSTRIES, type PreviewStoreData, type ThemeIndustry, type ThemeSummary } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,8 @@ import { DEVICES, groupsOf } from "./preview-shared";
 import { ThemeFrame, type Device } from "./theme-frame";
 
 const PAGE_SIZE = 9;
+
+type StoreTab = "themes" | "presets" | "status";
 
 /** True once the element has come within `margin` of the screen, and stays true. Cards below the fold cost nothing until then. */
 function useNearScreen<T extends Element>(margin = "300px") {
@@ -74,6 +78,7 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
   const [page, setPage] = useState(1);
   const [previewSlug, setPreviewSlug] = useState<string | null>(null);
   const [confirmSlug, setConfirmSlug] = useState<string | null>(null);
+  const [tab, setTab] = useState<StoreTab>("themes");
   const deferredSearch = useDeferredValue(search.trim());
 
   const list = useThemeList({ page, limit: PAGE_SIZE, search: deferredSearch || undefined, industry });
@@ -87,6 +92,12 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
 
   const hasWork = (templates.data?.length ?? 0) > 0;
   const currentTheme = current.data?.theme ?? null;
+  const live = templates.data ? deploymentFromTemplates(templates.data) : null;
+  const pendingCount = templates.data ? pendingFromTemplates(templates.data).length : 0;
+  const showStatusTab = hasWork || templates.isError;
+  // A tab that is not offered (no theme applied yet, nothing to publish) falls back to the gallery.
+  const activeTab: StoreTab = (tab === "presets" && !currentTheme) || (tab === "status" && !showStatusTab) ? "themes" : tab;
+  const clearFilters = () => { setSearch(""); setIndustry(undefined); setPage(1); };
 
   const doApply = async (slug: string) => {
     try {
@@ -108,12 +119,8 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
   };
 
   return (
-    <div className="space-y-6">
-      <CurrentThemeCard loading={current.isLoading} theme={currentTheme} updateAvailable={current.data?.updateAvailable ?? false} data={preview} canManage={canManage} />
-
-      {currentTheme ? <PresetPicker theme={currentTheme} canManage={canManage} data={preview} /> : null}
-
-      <PublishStatus templates={templates.data} loading={templates.isLoading} failed={templates.isError} onRetry={() => void templates.refetch()} host={storeHost} url={storeUrl} canManage={canManage} deployed={deployed} theme={currentTheme} appliedVersion={current.data?.appliedVersion ?? null} data={data} />
+    <div className="space-y-5">
+      <CurrentThemeCard loading={current.isLoading} theme={currentTheme} updateAvailable={current.data?.updateAvailable ?? false} data={preview} canManage={canManage} live={Boolean(live)} pendingCount={pendingCount} statusKnown={Boolean(templates.data)} />
 
       {!canManage ? (
         <Alert>
@@ -121,54 +128,89 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
         </Alert>
       ) : null}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by industry">
-          <FilterChip active={!industry} onClick={() => { setIndustry(undefined); setPage(1); }}>All</FilterChip>
-          {THEME_INDUSTRIES.map((i) => (
-            <FilterChip key={i} active={industry === i} onClick={() => { setIndustry(i); setPage(1); }}>{INDUSTRY_LABELS[i]}</FilterChip>
-          ))}
-        </div>
-        <div className="flex w-full items-center gap-3 sm:w-auto">
-        <PreviewModeSwitch mode={mode} onChange={setMode} className="shrink-0" />
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search themes" aria-label="Search themes" className="pl-8" />
-        </div>
-        </div>
-      </div>
-      <PreviewModeNote mode={mode} storeHasProducts={storeHasProducts} className="-mt-3" />
-
-      {list.isError ? (
-        <Alert variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-3">
-            {list.error instanceof ActionError ? list.error.message : "Themes could not be loaded."}
-            <Button size="sm" variant="outline" onClick={() => list.refetch()}>Try again</Button>
-          </AlertDescription>
-        </Alert>
-      ) : list.isLoading ? (
-        <GallerySkeleton />
-      ) : list.data && list.data.items.length === 0 ? (
-        <EmptyState icon={LayoutTemplate} title="No themes match" description="Try a different search or industry." action={<Button variant="outline" onClick={() => { setSearch(""); setIndustry(undefined); }}>Clear filters</Button>} />
-      ) : (
-        <>
-          <ul className={cn("grid gap-5 sm:grid-cols-2 xl:grid-cols-3", list.isFetching && "opacity-70 transition-opacity")}>
-            {list.data?.items.map((theme) => (
-              <li key={theme.id}>
-                <ThemeCard theme={theme} data={preview} canManage={canManage} onPreview={() => setPreviewSlug(theme.slug)} onApply={() => requestApply(theme.slug)} />
-              </li>
-            ))}
-          </ul>
-          {list.data && list.data.totalPages > 1 ? (
-            <nav className="flex items-center justify-between text-sm" aria-label="Theme pages">
-              <span className="text-muted-foreground">Page {list.data.page} of {list.data.totalPages}</span>
-              <div className="flex gap-2">
-                <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
-                <Button size="sm" variant="outline" disabled={page >= list.data.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
-              </div>
-            </nav>
+      <Tabs value={activeTab} onValueChange={(v) => setTab(v as StoreTab)} className="gap-5">
+        <TabsList variant="line" className="h-auto w-full justify-start overflow-x-auto border-b p-0" aria-label="Online store design">
+          <StoreTabTrigger value="themes">Themes</StoreTabTrigger>
+          {currentTheme ? <StoreTabTrigger value="presets">Style presets</StoreTabTrigger> : null}
+          {showStatusTab ? (
+            <StoreTabTrigger value="status">
+              Live store
+              {pendingCount > 0 ? <span className="ml-1.5 inline-flex size-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-semibold text-white" aria-label={`${pendingCount} unpublished`}>{pendingCount}</span> : null}
+            </StoreTabTrigger>
           ) : null}
-        </>
-      )}
+        </TabsList>
+
+        <TabsContent value="themes" className="space-y-5">
+          <div className="space-y-3">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:max-w-sm">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search themes by name" aria-label="Search themes" className="pr-8 pl-8" />
+                {search ? (
+                  <button type="button" onClick={() => { setSearch(""); setPage(1); }} aria-label="Clear search" className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span className="hidden sm:inline">Preview with</span>
+                <PreviewModeSwitch mode={mode} onChange={setMode} className="shrink-0" />
+              </div>
+            </div>
+            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Filter by industry">
+              <FilterChip active={!industry} onClick={() => { setIndustry(undefined); setPage(1); }}>All</FilterChip>
+              {THEME_INDUSTRIES.map((i) => (
+                <FilterChip key={i} active={industry === i} onClick={() => { setIndustry(i); setPage(1); }}>{INDUSTRY_LABELS[i]}</FilterChip>
+              ))}
+            </div>
+            <PreviewModeNote mode={mode} storeHasProducts={storeHasProducts} />
+          </div>
+
+          {list.isError ? (
+            <Alert variant="destructive">
+              <AlertDescription className="flex items-center justify-between gap-3">
+                {list.error instanceof ActionError ? list.error.message : "Themes could not be loaded."}
+                <Button size="sm" variant="outline" onClick={() => list.refetch()}>Try again</Button>
+              </AlertDescription>
+            </Alert>
+          ) : list.isLoading ? (
+            <GallerySkeleton />
+          ) : list.data && list.data.items.length === 0 ? (
+            <EmptyState icon={LayoutTemplate} title="No themes match" description="Try a different search or industry." action={<Button variant="outline" onClick={clearFilters}>Clear filters</Button>} />
+          ) : (
+            <>
+              <ul className={cn("grid gap-5 sm:grid-cols-2 xl:grid-cols-3", list.isFetching && "opacity-70 transition-opacity")}>
+                {list.data?.items.map((theme) => (
+                  <li key={theme.id}>
+                    <ThemeCard theme={theme} data={preview} canManage={canManage} onPreview={() => setPreviewSlug(theme.slug)} onApply={() => requestApply(theme.slug)} />
+                  </li>
+                ))}
+              </ul>
+              {list.data && list.data.totalPages > 1 ? (
+                <nav className="flex items-center justify-between text-sm" aria-label="Theme pages">
+                  <span className="text-muted-foreground">Page {list.data.page} of {list.data.totalPages}</span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+                    <Button size="sm" variant="outline" disabled={page >= list.data.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+                  </div>
+                </nav>
+              ) : null}
+            </>
+          )}
+        </TabsContent>
+
+        {currentTheme ? (
+          <TabsContent value="presets">
+            <PresetPicker theme={currentTheme} canManage={canManage} data={preview} />
+          </TabsContent>
+        ) : null}
+
+        {showStatusTab ? (
+          <TabsContent value="status">
+            <PublishStatus templates={templates.data} loading={templates.isLoading} failed={templates.isError} onRetry={() => void templates.refetch()} host={storeHost} url={storeUrl} canManage={canManage} deployed={deployed} theme={currentTheme} appliedVersion={current.data?.appliedVersion ?? null} data={data} />
+          </TabsContent>
+        ) : null}
+      </Tabs>
 
       <PreviewDialog slug={previewSlug} data={preview} canManage={canManage} applying={apply.isPending} isCurrent={previewSlug === currentTheme?.slug} onClose={() => setPreviewSlug(null)} onApply={(slug) => requestApply(slug)} />
 
@@ -192,25 +234,33 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
   );
 }
 
+function StoreTabTrigger({ value, children }: { value: StoreTab; children: React.ReactNode }) {
+  return (
+    <TabsTrigger value={value} className="h-10 flex-none rounded-none px-4 after:bottom-0">
+      {children}
+    </TabsTrigger>
+  );
+}
+
 function FilterChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={cn("rounded-full border px-3 py-1 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground hover:text-foreground")}
+      className={cn("shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring", active ? "border-foreground bg-foreground text-background" : "bg-card text-muted-foreground hover:text-foreground")}
     >
       {children}
     </button>
   );
 }
 
-function CurrentThemeCard({ loading, theme, updateAvailable, data, canManage }: { loading: boolean; theme: ThemeSummary | null; updateAvailable: boolean; data: PreviewStoreData; canManage: boolean }) {
+function CurrentThemeCard({ loading, theme, updateAvailable, data, canManage, live, pendingCount, statusKnown }: { loading: boolean; theme: ThemeSummary | null; updateAvailable: boolean; data: PreviewStoreData; canManage: boolean; live: boolean; pendingCount: number; statusKnown: boolean }) {
   const detail = useThemeDetail(theme?.slug ?? null);
   const [imagesRef, imagesReady] = useImagesReady(Boolean(theme && detail.data?.documents.index));
   if (loading) return <Skeleton className="h-28 w-full rounded-lg" />;
   return (
-    <section aria-labelledby="current-theme" className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:flex-row sm:items-center">
+    <section aria-labelledby="current-theme" className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center">
       <div className="relative w-full shrink-0 overflow-hidden rounded-md border bg-muted sm:w-44">
         <div aria-hidden inert ref={imagesRef}>
         {theme && detail.data?.documents.index ? (
@@ -227,7 +277,17 @@ function CurrentThemeCard({ loading, theme, updateAvailable, data, canManage }: 
         <p className="text-sm text-muted-foreground">
           {theme ? theme.description : "Your store uses the default template. Pick a theme below to start designing your storefront."}
         </p>
-        {updateAvailable ? <Badge className="mt-2" variant="secondary">A newer version of this theme is available</Badge> : null}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+          {statusKnown && theme ? (
+            live ? (
+              <Badge variant="outline" className="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"><span className="size-1.5 rounded-full bg-emerald-500" aria-hidden /> Live</Badge>
+            ) : (
+              <Badge variant="secondary" className="gap-1.5"><span className="size-1.5 rounded-full bg-muted-foreground/60" aria-hidden /> Not published</Badge>
+            )
+          ) : null}
+          {live && pendingCount > 0 ? <Badge variant="secondary" className="gap-1.5"><span className="size-1.5 rounded-full bg-amber-500" aria-hidden /> {pendingCount} {pendingCount === 1 ? "change" : "changes"} not published</Badge> : null}
+          {updateAvailable ? <Badge variant="secondary">A newer version of this theme is available</Badge> : null}
+        </div>
       </div>
       {canManage && theme ? (
         <Link href={ROUTES.themeEditor} className={buttonVariants()}>
@@ -246,7 +306,7 @@ function ThemeCard({ theme, data, canManage, onPreview, onApply }: { theme: Them
   // The layout draws at once but its photos arrive later: a loader stays over the preview until they are in.
   const [imagesRef, imagesReady] = useImagesReady(Boolean(doc));
   return (
-    <motion.article initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className="group flex h-full flex-col overflow-hidden rounded-lg border bg-card shadow-xs transition-shadow hover:shadow-md">
+    <motion.article initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className={cn("group flex h-full flex-col overflow-hidden rounded-xl border bg-card shadow-xs transition-shadow hover:shadow-md", theme.isCurrent && "ring-2 ring-foreground")}>
       {/* The live frame holds the storefront's own buttons, so it cannot sit inside a button: it is inert and a sibling button covers it. */}
       <div ref={frameRef} className="relative w-full overflow-hidden border-b bg-muted">
         <div inert aria-hidden="true" ref={imagesRef}>
@@ -274,7 +334,7 @@ function ThemeCard({ theme, data, canManage, onPreview, onApply }: { theme: Them
         <div className="mt-auto flex gap-2">
           <Button size="sm" variant="outline" className="flex-1" onClick={onPreview}>Preview</Button>
           {canManage ? (
-            <Button size="sm" className="flex-1" onClick={onApply}>{theme.isCurrent ? "Customize" : "Apply theme"}</Button>
+            <Button size="sm" variant={theme.isCurrent ? "secondary" : "default"} className="flex-1" onClick={onApply}>{theme.isCurrent ? "Customize" : "Apply theme"}</Button>
           ) : null}
         </div>
       </div>
