@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { readStoredSession } from "@/lib/auth/nest-api";
 import { AppError, type AppErrorCode } from "@/lib/errors";
 import { logEvent } from "@/lib/observability/log";
-import { activeStoreIdFor } from "@/lib/tenant/active-store";
+import { activeStoreIdFor, setActiveStore } from "@/lib/tenant/active-store";
+import { getRequestStoreSlug } from "@/lib/tenant/request";
 import { apiBaseUrl } from "./config";
 
 /**
@@ -99,6 +100,27 @@ export function toAppError(status: number, body: ApiEnvelope<unknown> | null): A
 
 export type ApiResult<T> = { data: T; meta?: PageMeta };
 
+/** The store a dashboard host names, looked up inside the caller's organization (tenant-wide endpoint, so it needs no store itself). Remembered for a few seconds per organization and slug. */
+const HOST_STORE_TTL_MS = 30_000;
+const hostStores = new Map<string, { id: string; expires: number }>();
+
+async function storeIdFromHost(organizationId: string | undefined): Promise<string | null> {
+  if (!organizationId) return null;
+  const slug = await getRequestStoreSlug();
+  if (!slug) return null;
+  const key = `${organizationId}:${slug}`;
+  const hit = hostStores.get(key);
+  if (hit && hit.expires > Date.now()) return hit.id;
+  try {
+    const { data } = await apiRequest<{ id: string }>(`/stores/by-slug/${encodeURIComponent(slug)}`, { organizationId });
+    hostStores.set(key, { id: data.id, expires: Date.now() + HOST_STORE_TTL_MS });
+    setActiveStore(organizationId, data.id);
+    return data.id;
+  } catch {
+    return null;
+  }
+}
+
 /** One request. Throws `AppError` for any failure; 5xx and network errors become the generic message and are logged. */
 export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -110,7 +132,8 @@ export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}):
   for (const [name, value] of Object.entries(call.headers ?? {})) if (name.toLowerCase() !== "authorization") headers[name] = value;
   if (call.organizationId) headers["X-Organization-Id"] = call.organizationId;
   // A dashboard opened on a store's own host works on that store (see lib/tenant/active-store.ts); the API checks it against the organization.
-  const storeId = activeStoreIdFor(call.organizationId);
+  // Server actions do not share the page render's request scope, so the store the workspace load remembered can be missing there: find it again from the host.
+  const storeId = activeStoreIdFor(call.organizationId) ?? (call.anonymous || path.startsWith("/stores/by-slug/") ? null : await storeIdFromHost(call.organizationId));
   if (storeId) headers["X-Store-Id"] = storeId;
   if (call.json !== undefined) headers["Content-Type"] = "application/json";
 
