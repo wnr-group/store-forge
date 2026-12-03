@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { EmptyProducts, type CardProduct } from "../../ui";
+import { EmptyProducts, activeCollectionOf, emptyListingTitle, listingCollections, type CardProduct } from "../../ui";
 import type { SectionProps } from "..";
 import { SportListing } from "./listing";
 import { SHELL } from "./ui";
@@ -18,9 +18,9 @@ export function SportProductGrid({ node, context, sectionId }: SectionProps) {
   return (
     <section id="products" className={cn(SHELL, "pb-16 pt-8 md:pb-24 md:pt-10")} {...sfProps}>
       {products.length === 0 ? (
-        <EmptyProducts mode={context.mode} title={resource ? "Nothing in this collection yet" : undefined} />
+        <EmptyProducts mode={context.mode} title={emptyListingTitle(resource)} />
       ) : (
-        <SportListing parts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={(context.collections ?? []).map((c) => ({ slug: c.slug, name: c.name }))} activeCollection={resource?.slug ?? null} />
+        <SportListing parts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={listingCollections(context)} activeCollection={activeCollectionOf(resource)} />
       )}
     </section>
   );

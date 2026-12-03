@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext, ProductDetailData } from "../types";
 import { blockMarkers } from "../markers";
+import { categoryHref } from "@/lib/storefront/category-tree";
 
 interface ProductCategoryBlockProps {
   node: ComponentNode;
@@ -14,6 +15,9 @@ export function ProductCategoryBlock({ node, context, blockId }: ProductCategory
   const linkToCategory = Boolean(node.settings?.linkToCategory ?? true);
 
   const categoryName = product?.category;
+  // With category navigation on and the category visible, the link opens the category itself; otherwise the collections, as before.
+  const path = product?.category_path;
+  const href = path?.length ? categoryHref(path[path.length - 1].slug, String(context.basePath ?? "")) : `/collections`;
 
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = blockMarkers(blockId, isPreview, node);
@@ -24,7 +28,7 @@ export function ProductCategoryBlock({ node, context, blockId }: ProductCategory
     <div className="text-xs text-muted-foreground" {...sfProps}>
       <span>Category: </span>
       {linkToCategory ? (
-        <Link href={`/collections`} className="font-medium text-foreground hover:underline">
+        <Link href={href} className="font-medium text-foreground hover:underline">
           {categoryName}
         </Link>
       ) : (

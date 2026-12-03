@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/money";
 import { imageRawPath, publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
 import { ALL_CARD_PARTS, type CardParts } from "@/lib/templates/card-parts";
+import { isCategoryResource } from "./types";
 
 /**
  * Building blocks shared by the storefront sections, so every theme gets the same responsive grid, spacing and card
@@ -130,6 +131,31 @@ export function gridColumns(columns: number): string {
 }
 
 export const GRID_GAP = "gap-x-3 gap-y-8 sm:gap-x-5 sm:gap-y-10 lg:gap-x-6";
+
+/**
+ * The collections a product listing offers as a filter. None on a category page: it lists a category, not the store's products,
+ * so no collection, and no "All products", may be marked as the page being shown (each listing hides the filter when empty).
+ */
+export function listingCollections(context: { resource?: unknown; collections?: { slug: string; name: string }[] }): { slug: string; name: string }[] {
+  if (isCategoryResource(context.resource)) return [];
+  return (context.collections ?? []).map((c) => ({ slug: c.slug, name: c.name }));
+}
+
+/**
+ * The collection a product listing shows, for the collection filter to mark: the resource's slug on a collection page, null
+ * elsewhere. A category page is never a collection, even when a collection happens to share its slug.
+ */
+export function activeCollectionOf(resource: unknown): string | null {
+  if (!resource || isCategoryResource(resource)) return null;
+  const slug = (resource as { slug?: unknown }).slug;
+  return typeof slug === "string" ? slug : null;
+}
+
+/** What an empty listing says: nothing (the default wording) on the all-products page, else in this collection or category. */
+export function emptyListingTitle(resource: unknown): string | undefined {
+  if (!resource) return undefined;
+  return isCategoryResource(resource) ? "Nothing in this category yet" : "Nothing in this collection yet";
+}
 
 /**
  * What a product area shows when there is nothing to list. Shoppers see a calm, honest message; the merchant (in the

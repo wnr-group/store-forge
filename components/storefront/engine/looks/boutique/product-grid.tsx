@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { EmptyProducts, SECTION_Y, type CardProduct } from "../../ui";
+import { EmptyProducts, SECTION_Y, activeCollectionOf, emptyListingTitle, listingCollections, type CardProduct } from "../../ui";
 import { SHELL } from "./shell";
 import type { SectionProps } from "..";
 import { DisplayHeading, Eyebrow } from "./eyebrow";
@@ -25,9 +25,9 @@ export function BoutiqueProductGrid({ node, context, sectionId }: SectionProps) 
         </div>
       )}
       {products.length === 0 ? (
-        <EmptyProducts mode={context.mode} title={collection ? "Nothing in this collection yet" : undefined} />
+        <EmptyProducts mode={context.mode} title={emptyListingTitle(collection)} />
       ) : (
-        <SortableGrid parts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={(context.collections ?? []).map((c) => ({ slug: c.slug, name: c.name }))} activeCollection={collection ? ((collection as { slug?: string }).slug ?? null) : null} />
+        <SortableGrid parts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={listingCollections(context)} activeCollection={activeCollectionOf(collection)} />
       )}
     </section>
   );

@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { z } from "zod";
 import {
+  getPublicCategoriesApi,
+  getPublicCategoryApi,
   getPublicCollectionApi,
   getPublicCollectionsApi,
   getPublicLayoutApi,
@@ -17,8 +19,10 @@ import {
   type PublicPageLinkApi,
 } from "@/lib/api/endpoints/public-api";
 import { AppError } from "@/lib/errors";
-import type { CollectionProductSummary } from "@/components/storefront/engine/types";
+import type { CategoryDetailData, CategoryIndexData, CollectionProductSummary } from "@/components/storefront/engine/types";
+import { findCategoryPath, normalizeCategoryTree, toCrumbs, type StorefrontCategory } from "@/lib/storefront/category-tree";
 import { featuredCollectionSlugs } from "@/lib/storefront/featured";
+import { categoryNavigationEnabled } from "@/lib/templates/engine/theme-style";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { parsePresentation } from "@/lib/templates/product-presentation";
 
@@ -165,6 +169,7 @@ export function toProductResource(data: PublicProductApi): Record<string, unknow
     sku: data.product.sku,
     type: data.product.product_type,
     category: data.product.category_name,
+    category_slug: data.product.category_slug ?? null,
     image_path: data.images[0]?.path ?? null,
     images: data.images.map((i) => i.path),
     options: data.options.map((o) => ({ id: o.name, name: o.name, values: o.values })),
@@ -193,15 +198,29 @@ export const getPublishedProductPage = cache(async (slug: string, productSlug: s
     getPublicStorefront(slug),
   ]);
   if (!data || !layout || !store) return null;
-  const collectionProducts = await loadCollectionProducts(slug, [layout.template.document as unknown as TemplateDocument], collections);
+  const [collectionProducts, categoryPath] = await Promise.all([
+    loadCollectionProducts(slug, [layout.template.document as unknown as TemplateDocument], collections),
+    productCategoryPath(slug, layout.theme, data.product.category_slug),
+  ]);
+  const resource = toProductResource(data);
+  if (categoryPath) resource.category_path = toCrumbs(categoryPath);
   return {
     layout,
     collections,
     collectionProducts,
     store,
-    resource: toProductResource(data),
+    resource,
   };
 });
+
+/**
+ * The trail to a product's main category, only when the store has category navigation on and that category is visible in
+ * its category tree. Otherwise null, and the product page stays exactly as it was (the tree is not even requested).
+ */
+async function productCategoryPath(slug: string, theme: unknown, categorySlug: string | null | undefined): Promise<StorefrontCategory[] | null> {
+  if (!categorySlug || !categoryNavigationEnabled(theme)) return null;
+  return findCategoryPath(await getPublicCategoryTree(slug), categorySlug);
+}
 
 /** One collection page: the collection with its active products, plus the published design. */
 export const getPublishedCollectionPage = cache(async (slug: string, collectionSlug: string): Promise<PublishedResourcePage | null> => {
@@ -214,6 +233,70 @@ export const getPublishedCollectionPage = cache(async (slug: string, collectionS
   if (!data || !layout || !store) return null;
   const collectionProducts = await loadCollectionProducts(slug, [layout.template.document as unknown as TemplateDocument], collections);
   return { layout, collections, collectionProducts, store, resource: { ...data.collection, products: data.products } };
+});
+
+// --- Category navigation -----------------------------------------------------------------------------------------------------
+
+/**
+ * The store's visible category tree, nested, at any depth. Cached per store (the API call carries the store's own cache tag) and
+ * memoized per request, so a page and its metadata share one call. A failure is an empty tree: category navigation then shows
+ * its empty state and product pages simply leave their category trail out; it never takes a page down.
+ */
+export const getPublicCategoryTree = cache(async (slug: string): Promise<StorefrontCategory[]> => {
+  try {
+    return normalizeCategoryTree(await getPublicCategoriesApi(slug));
+  } catch {
+    return [];
+  }
+});
+
+/** What every category page needs once the store has category navigation on: the store and its published frame. */
+export type CategoryNavigation = { store: PublicStorefront; frame: PublishedFrame };
+
+/**
+ * The store and its published frame when it has category navigation switched on in its PUBLISHED theme; null otherwise (an
+ * unknown store, a store without a published design, or one that has not switched it on). Nothing about categories is fetched
+ * for a store that has it off.
+ */
+export const getCategoryNavigation = cache(async (slug: string): Promise<CategoryNavigation | null> => {
+  const [store, frame] = await Promise.all([getPublicStorefront(slug), getPublishedFrame(slug)]);
+  if (!store || !frame || !categoryNavigationEnabled(frame.layout.theme)) return null;
+  return { store, frame };
+});
+
+/** The category index: the top-level categories (each knows its own subcategories). */
+export const getCategoryIndexPage = cache(async (slug: string): Promise<(CategoryNavigation & { resource: CategoryIndexData }) | null> => {
+  const nav = await getCategoryNavigation(slug);
+  if (!nav) return null;
+  return { ...nav, resource: { kind: "category-index", children: await getPublicCategoryTree(slug) } };
+});
+
+/**
+ * One category page: the category with the products assigned to it directly, its subcategories and the trail to it, all from the
+ * API. Null when category navigation is off or the category is unknown or hidden. A category the API shows but the tree could
+ * not place (cut off by its row limit) still shows its products, with a trail of just itself.
+ */
+export const getCategoryPage = cache(async (slug: string, categorySlug: string): Promise<(CategoryNavigation & { resource: CategoryDetailData }) | null> => {
+  const nav = await getCategoryNavigation(slug);
+  if (!nav) return null;
+  const [data, tree] = await Promise.all([notFoundToNull(() => getPublicCategoryApi(slug, categorySlug)), getPublicCategoryTree(slug)]);
+  if (!data?.category) return null;
+  const { category } = data;
+  const path = findCategoryPath(tree, category.slug);
+  return {
+    ...nav,
+    resource: {
+      kind: "category",
+      id: category.id,
+      name: category.name,
+      slug: category.slug,
+      description: category.description,
+      image_path: category.image_path,
+      products: (data.products ?? []) as CollectionProductSummary[],
+      children: path ? path[path.length - 1].children : [],
+      breadcrumb: path ? toCrumbs(path) : [{ name: category.name, slug: category.slug }],
+    },
+  };
 });
 
 /** Shared frame for pages the engine builds from a small generated document: the store's published header, footer and theme. */

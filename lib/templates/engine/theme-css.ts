@@ -25,6 +25,8 @@ export interface ThemeTypography {
 export interface ThemeLayout {
   pageWidth?: number;
   gridGap?: number;
+  /** Category browsing at /categories (off unless exactly `true`). Not a CSS value. */
+  categoryNavigation?: boolean;
 }
 
 export interface ThemeButtons {

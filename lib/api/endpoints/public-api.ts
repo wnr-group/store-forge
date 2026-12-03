@@ -56,6 +56,12 @@ export type PublicProductApi = {
     compare_at_price_minor: number | null;
     has_variants: boolean;
     category_name: string | null;
+    /**
+     * Slug of the product's main category (the same category as `category_name`), or null. Not filtered by status: the
+     * category may be inactive or hidden, so it is only trusted once found in the public category tree. Absent on an API
+     * that predates public category navigation.
+     */
+    category_slug?: string | null;
     available?: boolean;
   };
   /**
@@ -100,6 +106,41 @@ export type PublicCollectionDetailApi = {
 
 export const getPublicCollectionApi = async (slug: string, collectionSlug: string) =>
   (await apiRequest<PublicCollectionDetailApi>(`/public/storefronts/${encodeURIComponent(slug)}/collections/${encodeURIComponent(collectionSlug)}`, { anonymous: true, cache: storefrontCache(slug) })).data;
+
+/**
+ * `GET /public/storefronts/:slug/categories`: the store's ACTIVE categories, nested under their parents (an inactive category
+ * hides its whole branch), siblings in the store's order. `depth` is 1 for a top-level category; nothing here relies on it,
+ * the nesting itself is the hierarchy. `product_count` counts active products assigned directly (not in subcategories).
+ */
+export type PublicCategoryNodeApi = {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  slug: string;
+  description: string | null;
+  image_path: string | null;
+  display_order: number;
+  product_count: number;
+  depth: number;
+  children: PublicCategoryNodeApi[];
+};
+
+export const getPublicCategoriesApi = async (slug: string) =>
+  (await apiRequest<PublicCategoryNodeApi[]>(`/public/storefronts/${encodeURIComponent(slug)}/categories`, { anonymous: true, cache: storefrontCache(slug) })).data;
+
+/**
+ * `GET /public/storefronts/:slug/categories/:categorySlug`: one visible category with the active products assigned to it
+ * directly (at most 48, by name). Subcategories are not included: they come from the category tree. An unknown or hidden
+ * category, and an unknown store, are a 404.
+ */
+export type PublicCategoryDetailApi = {
+  store: PublicProductApi["store"];
+  category: { id: string; name: string; slug: string; description: string | null; image_path: string | null };
+  products: PublicProductCardApi[];
+};
+
+export const getPublicCategoryApi = async (slug: string, categorySlug: string) =>
+  (await apiRequest<PublicCategoryDetailApi>(`/public/storefronts/${encodeURIComponent(slug)}/categories/${encodeURIComponent(categorySlug)}`, { anonymous: true, cache: storefrontCache(slug) })).data;
 
 /** `GET /public/storefronts/:slug/pages[/:pageSlug]`: published content pages only. */
 export type PublicPageLinkApi = { title: string; slug: string };

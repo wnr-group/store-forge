@@ -1,6 +1,6 @@
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext } from "../types";
-import { CONTAINER, EmptyProducts, GRID_GAP, GroceryProductCard, ProductCard, gridColumns, type CardProduct } from "../ui";
+import { CONTAINER, EmptyProducts, GRID_GAP, emptyListingTitle, GroceryProductCard, ProductCard, gridColumns, type CardProduct } from "../ui";
 import { cn } from "@/lib/utils";
 import { readCardParts } from "@/lib/templates/card-parts";
 import { LegacyProductGridSection } from "./legacy-product-grid";
@@ -30,7 +30,7 @@ export function ProductGridSection({ node, context, sectionId }: ProductGridSect
   if (products.length === 0) {
     return (
       <section className={cn(CONTAINER, "py-12")} {...sfProps}>
-        <EmptyProducts mode={context.mode} title={collectionResource ? "Nothing in this collection yet" : undefined} />
+        <EmptyProducts mode={context.mode} title={emptyListingTitle(collectionResource)} />
       </section>
     );
   }

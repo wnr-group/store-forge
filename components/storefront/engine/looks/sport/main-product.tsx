@@ -12,6 +12,7 @@ import type { ProductDetailData, RenderContext } from "../../types";
 import type { SectionProps } from "..";
 import { SportProductGallery } from "./product-gallery";
 import { SHELL } from "./ui";
+import { categoryHref } from "@/lib/storefront/category-tree";
 
 /**
  * Sport product page, laid out like the LESPARO one: breadcrumb, a sticky gallery (thumbnail rail, big rounded picture, hover
@@ -50,10 +51,22 @@ export function SportMainProduct({ node, context, sectionId }: SectionProps) {
     <section className={cn(SHELL, "py-6 pb-24 md:py-10 lg:pb-10")} {...sfProps}>
       <nav aria-label="Breadcrumb" className="mb-6 text-[12px] font-medium text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
+          {/* With a known category trail the trail starts at Home; otherwise at Shop, as before. */}
           <li>
-            <Link href="/products" className="hover:text-primary">Shop</Link>
+            {product?.category_path?.length ? (
+              <Link href={String(context.basePath ?? "") || "/"} className="hover:text-primary">Home</Link>
+            ) : (
+              <Link href="/products" className="hover:text-primary">Shop</Link>
+            )}
           </li>
-          {product?.category ? (
+          {product?.category_path?.length ? (
+            product.category_path.map((c) => (
+              <li key={c.slug} className="flex items-center gap-1.5">
+                <ChevronRight className="size-3.5" aria-hidden />
+                <Link href={categoryHref(c.slug, String(context.basePath ?? ""))} className="hover:text-primary">{c.name}</Link>
+              </li>
+            ))
+          ) : product?.category ? (
             <li className="flex items-center gap-1.5">
               <ChevronRight className="size-3.5" aria-hidden />
               {product.category}
