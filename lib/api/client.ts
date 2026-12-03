@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { readStoredSession } from "@/lib/auth/nest-api";
 import { AppError, type AppErrorCode } from "@/lib/errors";
 import { logEvent } from "@/lib/observability/log";
+import { activeStoreIdFor } from "@/lib/tenant/active-store";
 import { apiBaseUrl } from "./config";
 
 /**
@@ -108,6 +109,9 @@ export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}):
   }
   for (const [name, value] of Object.entries(call.headers ?? {})) if (name.toLowerCase() !== "authorization") headers[name] = value;
   if (call.organizationId) headers["X-Organization-Id"] = call.organizationId;
+  // A dashboard opened on a store's own host works on that store (see lib/tenant/active-store.ts); the API checks it against the organization.
+  const storeId = activeStoreIdFor(call.organizationId);
+  if (storeId) headers["X-Store-Id"] = storeId;
   if (call.json !== undefined) headers["Content-Type"] = "application/json";
 
   let response: Response;

@@ -182,3 +182,128 @@ describe("credentials never stay in the URL", () => {
     expect(location(res)).not.toMatch(/secret123|password|email/);
   });
 });
+
+describe("custom domains (proxy)", () => {
+  const withHost = (host: string, path = "/", method = "GET") => new NextRequest(`http://${host}${path}`, { method, headers: { host } });
+  const found = (data: object) => new Response(JSON.stringify({ success: true, data }), { status: 200 });
+  const missing = () => new Response(JSON.stringify({ success: false }), { status: 404 });
+  // domain -> the store it was verified for; redirect = the primary domain the generated address should send visitors to (only when the API reports one)
+  const DOMAINS: Record<string, string> = { "www.electronics.com": "urban", "electronics.com": "urban", "shop.mart.example": "mart-com" };
+  let redirectDomain: string | null = null;
+  const api = vi.fn(async (url: string) => {
+    if (url.includes("/public/domains/")) {
+      const domain = decodeURIComponent(url.split("/public/domains/")[1]);
+      const slug = DOMAINS[domain];
+      return slug ? found({ slug, publicId: STORES[slug] }) : missing();
+    }
+    if (url.includes("/public/hosts/")) {
+      const label = decodeURIComponent(url.split("/public/hosts/")[1]);
+      const slug = Object.keys(STORES).find((s) => `${s}-${STORES[s]}` === label);
+      return slug ? found({ slug, publicId: STORES[slug], redirectDomain }) : missing();
+    }
+    return missing();
+  });
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "lvh.me:3000");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://lvh.me:3000");
+    vi.stubEnv("API_BASE_URL", "http://api.test/api/v1");
+    redirectDomain = null;
+    api.mockClear();
+    clearStoreHostCache();
+    vi.stubGlobal("fetch", api);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const rewrittenPath = (res: Response) => new URL(res.headers.get("x-middleware-rewrite")!).pathname;
+
+  it("serves a custom domain from the SAME store as its generated address", async () => {
+    const custom = rewrittenPath(await proxy(withHost("www.electronics.com", "/products/mug")));
+    const generated = rewrittenPath(await proxy(withHost("urban-zqkod2.lvh.me:3000", "/products/mug")));
+    expect(custom).toBe("/s/urban/products/mug");
+    expect(custom).toBe(generated);
+    expect(rewrittenPath(await proxy(withHost("electronics.com")))).toBe("/s/urban");
+    expect(rewrittenPath(await proxy(withHost("SHOP.Mart.Example:443", "/")))).toBe("/s/mart-com");
+  });
+
+  it("serves nothing for a domain the API does not know (unverified, removed, archived) and never falls back to another store", async () => {
+    for (const host of ["unverified.example.org", "evil.www.electronics.com", "electronics.com.evil.test"]) {
+      const res = await proxy(withHost(host));
+      expect(res.status, host).toBe(404);
+      expect(res.headers.get("x-middleware-rewrite"), host).toBeNull();
+    }
+  });
+
+  it("answers 503, not 404, when the API cannot be reached", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
+    expect((await proxy(withHost("www.electronics.com"))).status).toBe(503);
+  });
+
+  it("keeps sign-in and the dashboard on the generated address, where the session cookies live", async () => {
+    for (const path of ["/login", "/dashboard", "/dashboard/products"]) {
+      const res = await proxy(withHost("www.electronics.com", path));
+      expect(res.status).toBe(308);
+      const to = new URL(location(res)!);
+      expect(to.host).toBe("urban-zqkod2.lvh.me:3000");
+      expect(to.pathname).toBe(path);
+    }
+  });
+
+  it("answers the routing probe without asking the API who owns the domain", async () => {
+    const res = await proxy(withHost("brand-new-domain.example.com", "/.well-known/storeforge-domain"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("treats the platform's own hosts as the platform, never as a customer domain", async () => {
+    signedOut();
+    for (const host of ["lvh.me:3000", "www.lvh.me:3000", "preview-abc.vercel.app", "localhost:3000", "127.0.0.1:3000"]) {
+      const res = await proxy(withHost(host, "/dashboard"));
+      expect(location(res), host).toContain("/login");
+    }
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("does nothing special without a root domain: a single-host deployment has no customer domains", async () => {
+    vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "");
+    signedOut();
+    const res = await proxy(withHost("www.electronics.com", "/dashboard"));
+    expect(location(res)).toContain("/login");
+    expect(api).not.toHaveBeenCalled();
+  });
+
+  it("cannot be tricked into a store by a forged store header", async () => {
+    const req = new NextRequest("http://www.electronics.com/products", { headers: { host: "www.electronics.com", "x-sf-store": "mart-com" } });
+    const res = await proxy(req);
+    expect(rewrittenPath(res)).toBe("/s/urban/products");
+  });
+
+  describe("redirecting the generated address to the primary custom domain", () => {
+    it("redirects reads when the API reports a live primary domain", async () => {
+      redirectDomain = "www.electronics.com";
+      const res = await proxy(withHost("urban-zqkod2.lvh.me:3000", "/products/mug?x=1"));
+      expect(res.status).toBe(308);
+      expect(location(res)).toBe("https://www.electronics.com/products/mug?x=1");
+    });
+
+    it("does not redirect when nothing is reported, so the generated address keeps working as the fallback", async () => {
+      redirectDomain = null;
+      expect(rewrittenPath(await proxy(withHost("urban-zqkod2.lvh.me:3000", "/products")))).toBe("/s/urban/products");
+    });
+
+    it("never redirects writes, the dashboard, sign-in or the probe", async () => {
+      redirectDomain = "www.electronics.com";
+      expect((await proxy(withHost("urban-zqkod2.lvh.me:3000", "/cart", "POST"))).status).not.toBe(308);
+      signedOut();
+      for (const path of ["/login", "/dashboard"]) {
+        const res = await proxy(withHost("urban-zqkod2.lvh.me:3000", path));
+        expect(location(res) ?? "", path).not.toContain("electronics.com");
+      }
+      expect((await proxy(withHost("urban-zqkod2.lvh.me:3000", "/.well-known/storeforge-domain"))).status).not.toBe(308);
+    });
+
+    it("ignores a redirect target that is not a plain domain name (no open redirect)", async () => {
+      redirectDomain = "evil.test/phish?";
+      expect(rewrittenPath(await proxy(withHost("urban-zqkod2.lvh.me:3000", "/products")))).toBe("/s/urban/products");
+    });
+  });
+});

@@ -10,6 +10,10 @@ vi.mock("@/lib/api/endpoints/organization-api", () => ({
   getCurrentOrganizationApi: (id: string) => current(id),
 }));
 
+const bySlug = vi.fn();
+vi.mock("@/lib/api/endpoints/stores-api", () => ({ getStoreBySlugApi: (id: string, slug: string) => bySlug(id, slug) }));
+vi.mock("@/lib/tenant/active-store", () => ({ setActiveStore: vi.fn() }));
+
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const org = (id: string, slug: string, role = "owner") => ({ id, name: slug.toUpperCase(), slug, role, permissions: {}, joinedAt: "2026-01-01T00:00:00.000Z" });
@@ -23,6 +27,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   list.mockResolvedValue([org(A, "acme"), org(B, "beta", "admin")]);
   current.mockImplementation(async (id: string) => cur(id, id === A ? "acme-shop" : "beta-shop"));
+  // Stores by address, per organization: acme has two stores, beta one.
+  const stores: Record<string, string[]> = { [A]: ["acme-shop", "acme-outlet"], [B]: ["beta-shop"] };
+  bySlug.mockImplementation(async (id: string, slug: string) => {
+    if (!stores[id]?.includes(slug)) throw new AppError("NOT_FOUND", "That store could not be found.");
+    return store(slug);
+  });
 });
 
 describe("loadWorkspaceViaApi", () => {
@@ -36,6 +46,13 @@ describe("loadWorkspaceViaApi", () => {
     expect(forged.active?.tenant.id).toBe(A);
     expect(current).toHaveBeenLastCalledWith(A);
     expect(forged.memberships).toHaveLength(2);
+  });
+
+  it("remembers the organization's first store off a store host, so every call names a store", async () => {
+    const { loadWorkspaceViaApi } = await import("@/lib/tenant/api-workspace");
+    const { setActiveStore } = await import("@/lib/tenant/active-store");
+    await loadWorkspaceViaApi(null, B);
+    expect(setActiveStore).toHaveBeenLastCalledWith(B, "st-beta-shop");
   });
 
   it("maps the API store to the Store row the pages use", async () => {
@@ -61,12 +78,21 @@ describe("loadWorkspaceViaApi", () => {
     expect(w.store?.slug).toBe("beta-shop");
   });
 
+  it("on a store host opens ANY store of the organization, not only its oldest one", async () => {
+    const { loadWorkspaceViaApi } = await import("@/lib/tenant/api-workspace");
+    const w = await loadWorkspaceViaApi("acme-outlet", B);
+    expect(w.active?.tenant.id).toBe(A);
+    expect(w.store).toMatchObject({ slug: "acme-outlet", tenantId: A });
+    const { setActiveStore } = await import("@/lib/tenant/active-store");
+    expect(setActiveStore).toHaveBeenCalledWith(A, "st-acme-outlet"); // later API calls of this request act on that store
+  });
+
   it("on a store host nobody belongs to there is no workspace, and a suspended organization does not match", async () => {
     const { loadWorkspaceViaApi } = await import("@/lib/tenant/api-workspace");
     await expect(loadWorkspaceViaApi("other-shop", undefined)).resolves.toMatchObject({ active: null, store: null });
-    current.mockImplementation(async (id: string) => {
+    bySlug.mockImplementation(async (id: string, slug: string) => {
       if (id === B) throw new AppError("FORBIDDEN", "suspended");
-      return cur(id, "acme-shop");
+      throw new AppError("NOT_FOUND", "That store could not be found."); // acme has no store with this address
     });
     await expect(loadWorkspaceViaApi("beta-shop", undefined)).resolves.toMatchObject({ active: null });
   });
@@ -74,6 +100,7 @@ describe("loadWorkspaceViaApi", () => {
   it("does not hide real failures", async () => {
     const { loadWorkspaceViaApi } = await import("@/lib/tenant/api-workspace");
     current.mockRejectedValue(new AppError("UNKNOWN", "boom"));
+    bySlug.mockRejectedValue(new AppError("UNKNOWN", "boom"));
     await expect(loadWorkspaceViaApi("acme-shop", undefined)).rejects.toMatchObject({ code: "UNKNOWN" });
     await expect(loadWorkspaceViaApi(null, undefined)).rejects.toMatchObject({ code: "UNKNOWN" });
   });

@@ -210,6 +210,8 @@ describe("static checks", () => {
           "app/auth/handoff/route.ts",
           "app/auth/open-store/route.ts",
           "app/auth/sign-out/route.ts",
+          // Answers "is this domain served over HTTPS?" for the API's routing check of a custom domain. Says nothing about any store; moves no money.
+          "app/.well-known/storeforge-domain/route.ts",
         ]);
       },
       content: () => `AC-FE-14: files changed against origin/main: ${changed.length}\nSettings files changed: ${settings.length}\nroute handlers added: ${handlers.length}\n`,

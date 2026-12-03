@@ -1,11 +1,12 @@
 import { brandProps, getPublicBranding } from "@/services/platform-settings.service";
 import Link from "next/link";
-import { ExternalLink, Settings } from "lucide-react";
+import { ExternalLink, Settings, Store } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { AppShell } from "@/components/dashboard/app-shell";
 import { Breadcrumbs } from "@/components/dashboard/breadcrumbs";
+import { EmptyState } from "@/components/shared/empty-state";
 import { CommandSearch } from "@/components/dashboard/command-search";
 import { MerchantScope } from "@/components/dashboard/merchant-scope";
 import { SkipLink } from "@/components/dashboard/skip-link";
@@ -20,6 +21,7 @@ import { canViewDashboard, ROLE_LABELS } from "@/lib/auth/permissions";
 import { PlanNotice } from "@/components/billing/plan-notice";
 import { hiddenFeatureHrefs, hiddenNavHrefs } from "@/components/dashboard/nav-config";
 import { getMyEntitlements } from "@/services/billing.service";
+import { listSwitchableStores } from "@/services/stores.service";
 import { AppError } from "@/lib/errors";
 import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
 import { requireWorkspace } from "@/lib/tenant/context";
@@ -39,9 +41,13 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (!onStoreHost && (await isMainHostRequest()) && store && hasStoreHost({ slug: store.slug, publicId: active.tenant.publicId })) redirect(ROUTES.openStore);
   const name = (user.user_metadata?.full_name as string | undefined) ?? "";
   const email = user.email ?? "";
+  // The stores section of the workspace menu only appears once there is more than one store to choose from; if the list cannot be read the dashboard still works.
+  const switchable = (await listSwitchableStores().catch(() => [])).map((s) => ({ id: s.id, name: s.name, slug: s.slug }));
   const switcherProps = {
     activeTenantId: active.tenant.id,
     storeName: store?.name,
+    stores: switchable,
+    activeStoreId: store?.id ?? null,
     tenants: tenants.filter((t) => !onStoreHost || t.tenant.id === active.tenant.id).map((t) => ({ id: t.tenant.id, name: t.tenant.name, role: t.role })),
   };
   const role = ROLE_LABELS[active.role];
@@ -67,7 +73,10 @@ export default async function DashboardLayout({ children }: { children: React.Re
         homeHref={ROUTES.dashboard}
         defaultCollapsed={collapsed}
         {...brandProps(await getPublicBranding())}
-        switcher={{ full: <TenantSwitcher {...switcherProps} />, compact: <TenantSwitcher {...switcherProps} compact /> }}
+        switcher={{
+          full: <TenantSwitcher {...switcherProps} />,
+          compact: <TenantSwitcher {...switcherProps} compact />,
+        }}
         footer={{
           full: <UserMenu name={name} email={email} role={role}>{accountLink}</UserMenu>,
           compact: <UserMenu name={name} email={email} role={role} compact>{accountLink}</UserMenu>,
@@ -100,7 +109,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
         }
       >
         {plan ? <PlanNotice plan={plan} isOwner={active.role === "owner"} /> : null}
-        {children}
+        {/* A team member sees only the stores the Owner gave them. With none yet there is nothing to show: say so instead of failing on every page. */}
+        {!store && active.role !== "owner" ? (
+          <EmptyState icon={Store} title="You have not been given access to a store yet" description="Ask the owner of this organization to give you access under Stores, in the store's Team access section." />
+        ) : (
+          children
+        )}
       </AppShell>
     </MerchantScope>
   );

@@ -1,5 +1,5 @@
 import { apiBaseUrl } from "@/lib/api/config";
-import { isPublicId, isStoreLabel } from "@/lib/tenant/host";
+import { isDomainName, isPublicId, isStoreLabel } from "@/lib/tenant/host";
 
 /**
  * Turns a store host label into the store it names.
@@ -14,7 +14,15 @@ import { isPublicId, isStoreLabel } from "@/lib/tenant/host";
  * endpoints (active stores of active organizations only), so an unknown, inactive or suspended store is simply not
  * found. Nothing here grants access: it only decides which public storefront / which workspace a host names.
  */
-export type ResolvedStoreHost = { slug: string; publicId: string };
+export type ResolvedStoreHost = {
+  slug: string;
+  publicId: string;
+  /**
+   * Only on the generated address: the custom domain to send visitors to. The API sets it only when the store turned the redirect on
+   * AND its primary domain is verified and live; anything that is not a plain domain name is ignored here.
+   */
+  redirectDomain?: string | null;
+};
 
 /** The store a stored address names, or null when no active store has it. Throws when the API cannot answer. */
 export type HostLookup = (subdomain: string) => Promise<ResolvedStoreHost | null>;
@@ -58,11 +66,21 @@ async function cachedPublicLookup<T>(key: string, path: string, read: (data: unk
 /** Reads `{ slug, publicId }` from `GET /public/hosts/:subdomain`. Anything malformed counts as not found. */
 export const lookupStoreBySubdomain: HostLookup = (subdomain) =>
   cachedPublicLookup(`host:${subdomain}`, `/public/hosts/${encodeURIComponent(subdomain)}`, (data) => {
-    const d = data as { slug?: unknown; publicId?: unknown } | undefined;
+    const d = data as { slug?: unknown; publicId?: unknown; redirectDomain?: unknown } | undefined;
     return typeof d?.slug === "string" && isStoreLabel(d.slug) && isPublicId(d.publicId as string | undefined)
-      ? { slug: d.slug, publicId: d.publicId as string }
+      ? { slug: d.slug, publicId: d.publicId as string, redirectDomain: isDomainName(d.redirectDomain as string | undefined) ? (d.redirectDomain as string) : null }
       : null;
   });
+
+/** The store a custom domain names (`GET /public/domains/:domain`): the SAME store its generated address names, never a new one. */
+export const lookupStoreByDomain: HostLookup = (domain) =>
+  cachedPublicLookup(`domain:${domain}`, `/public/domains/${encodeURIComponent(domain)}`, (data) => {
+    const d = data as { slug?: unknown; publicId?: unknown } | undefined;
+    return typeof d?.slug === "string" && isStoreLabel(d.slug) && isPublicId(d.publicId as string | undefined) ? { slug: d.slug, publicId: d.publicId as string } : null;
+  });
+
+/** Turns a custom domain into the store it names, or null when no verified domain of an active store matches. */
+export const resolveCustomDomain = (domain: string, lookup: HostLookup = lookupStoreByDomain): Promise<ResolvedStoreHost | null> => lookup(domain);
 
 /** Reads `publicId` from `GET /public/storefronts/:slug` (the older address format). */
 export const lookupStorePublicId: StoreLookup = (slug) =>

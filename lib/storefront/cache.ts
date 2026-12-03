@@ -19,10 +19,12 @@ export const storefrontCache = (slug: string) => ({ tags: [storefrontTag(slug)],
  * theme, store details). The slug comes from the signed-in member's verified workspace, never from the browser. A failure
  * here must not fail the merchant's save: the cached copy then expires on its own within `STOREFRONT_REVALIDATE_SECONDS`.
  */
-export async function invalidateStorefront(): Promise<void> {
+export async function invalidateStorefront(slug?: string): Promise<void> {
   try {
-    const store = await getActiveStore();
-    if (store?.slug) updateTag(storefrontTag(store.slug));
+    // `slug` is for changes to ANOTHER store of the organization (archiving one from the store manager); it comes from the API's own
+    // answer about a store of the caller's organization, never from the browser.
+    const target = slug ?? (await getActiveStore())?.slug;
+    if (target) updateTag(storefrontTag(target));
   } catch {
     // Expires on its own.
   }

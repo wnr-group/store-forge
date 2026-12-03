@@ -1,9 +1,11 @@
 "use client";
 
 import { useTransition } from "react";
-import { Building2, Check, ChevronsUpDown, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, Check, ChevronsUpDown, Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { switchTenantAction } from "@/app/(dashboard)/actions";
+import { openStoreDashboardAction } from "@/app/(dashboard)/dashboard/stores/actions";
 import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,19 +13,24 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ROUTES } from "@/config/app";
 import { cn } from "@/lib/utils";
 
 type Props = {
   activeTenantId: string;
   tenants: { id: string; name: string; role: string }[];
   storeName?: string;
+  /** The organization's stores. With more than one, the menu also lists them so the dashboard can move to another store. */
+  stores?: { id: string; name: string }[];
+  activeStoreId?: string | null;
   compact?: boolean;
 };
 
 /** Workspace switcher. The server re-verifies membership; the id here is only a request. */
-export function TenantSwitcher({ activeTenantId, tenants, storeName, compact = false }: Props) {
+export function TenantSwitcher({ activeTenantId, tenants, storeName, stores = [], activeStoreId = null, compact = false }: Props) {
   const [pending, startTransition] = useTransition();
   const active = tenants.find((t) => t.id === activeTenantId);
 
@@ -32,6 +39,18 @@ export function TenantSwitcher({ activeTenantId, tenants, storeName, compact = f
     startTransition(async () => {
       const result = await switchTenantAction(id);
       if (result && !result.ok) toast.error(result.error);
+    });
+  };
+
+  // Every store has its own dashboard address (sign-in cookies belong to one address), so choosing another store opens that store's
+  // dashboard there, with a one-time code the server makes only for a store of the member's own organization.
+  const selectStore = (id: string) => {
+    if (id === activeStoreId) return;
+    startTransition(async () => {
+      const result = await openStoreDashboardAction(id);
+      if (!result.ok) return void toast.error(result.error);
+      if (result.data?.url) window.location.assign(result.data.url);
+      else toast.error("This deployment has no store addresses, so only one store dashboard is available.");
     });
   };
 
@@ -67,6 +86,24 @@ export function TenantSwitcher({ activeTenantId, tenants, storeName, compact = f
             </DropdownMenuItem>
           ))}
         </DropdownMenuGroup>
+        {stores.length > 1 ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Stores</DropdownMenuLabel>
+              {stores.map((s) => (
+                <DropdownMenuItem key={s.id} onClick={() => selectStore(s.id)}>
+                  <span className="flex-1 truncate">{s.name}</span>
+                  {s.id === activeStoreId ? <Check aria-hidden /> : null}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem render={<Link href={ROUTES.stores} />}>
+              <Settings2 aria-hidden /> Manage stores
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
