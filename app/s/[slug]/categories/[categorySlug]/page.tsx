@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PublishedView } from "@/components/storefront/published-view";
+import { categoryDocument } from "@/lib/storefront/documents";
+import { getCategoryPage } from "@/services/storefront.service";
+
+/**
+ * One category of the store: the trail to it, its subcategories and the products assigned to it directly. "Not found" when the
+ * store has category navigation off, or the category is unknown, inactive or under an inactive category.
+ */
+
+type Params = { params: Promise<{ slug: string; categorySlug: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { slug, categorySlug } = await params;
+  const page = await getCategoryPage(slug, categorySlug);
+  if (!page) return { title: "Page not found" };
+  return { title: `${page.resource.name} | ${page.store.name}`, description: page.resource.description ?? undefined };
+}
+
+export default async function CategoryPage({ params }: Params) {
+  const { slug, categorySlug } = await params;
+  if (slug !== slug.toLowerCase() || categorySlug !== categorySlug.toLowerCase()) notFound();
+  const page = await getCategoryPage(slug, categorySlug);
+  if (!page) notFound();
+  // A category with subcategories and no products of its own leads on to them; any other category lists its products (or says it has none).
+  const showProducts = page.resource.products.length > 0 || page.resource.children.length === 0;
+  return <PublishedView store={page.store} frame={page.frame} document={categoryDocument(showProducts)} resource={page.resource} />;
+}

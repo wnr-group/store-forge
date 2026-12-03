@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { lookHasCart } from "../looks";
 import { AddToBag } from "@/components/storefront/cart/add-to-bag";
 import { effectiveGalleryLayout, effectiveMediaPosition, isHiddenFor, presentationOf } from "@/lib/templates/product-presentation";
+import { CategoryTrail } from "./category-browser";
 
 interface MainProductSectionProps {
   node: ComponentNode;
@@ -58,6 +59,12 @@ export function MainProductSection({ node, context, sectionId }: MainProductSect
 
   return (
     <section className={cn(CONTAINER, "py-8 sm:py-12 lg:py-16")} {...sfProps}>
+      {/* Only with a known category trail (category navigation on, category visible); otherwise the page is exactly as before. */}
+      {product?.category_path?.length ? (
+        <div className="mb-6 sm:mb-8">
+          <CategoryTrail basePath={String(context.basePath ?? "")} crumbs={product.category_path} current={product.name} />
+        </div>
+      ) : null}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
         <div className={cn("space-y-3", mediaRight && "lg:order-2")}>
           {stacked ? (

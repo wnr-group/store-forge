@@ -134,6 +134,14 @@ export function isEditorialTheme(theme: unknown): boolean {
 }
 
 /**
+ * Whether the store lets shoppers browse its categories (`settings.layout.categoryNavigation`). Only exactly `true` counts:
+ * a missing, malformed or unknown value keeps the storefront as it was before the setting existed.
+ */
+export function categoryNavigationEnabled(theme: unknown): boolean {
+  return themeSettingsOf(theme)?.layout?.categoryNavigation === true;
+}
+
+/**
  * The storefront look a theme asks for (`settings.brand.look`). Anything missing or unknown is the standard look, so a
  * stored document can never select a look that does not exist.
  */

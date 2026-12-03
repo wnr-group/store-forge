@@ -48,6 +48,26 @@ export function collectionsDocument(): TemplateDocument {
   return doc([["collections", node("collection-list", { title: "Collections", columns: 3, showProductCount: true })]]);
 }
 
+/**
+ * The category index: the category browser over the store's top-level categories. Everything it shows (names, pictures,
+ * descriptions, the hierarchy) comes from the page's resource, never from this document.
+ */
+export function categoriesDocument(): TemplateDocument {
+  return doc([["categories", node("category-browser", {})]]);
+}
+
+/**
+ * One category: the category browser (trail, name, description, subcategories) and the store's own product grid, so every look
+ * lists the category's products with its own cards and filters. A category can hold both subcategories and products of its own.
+ * `showProducts` false leaves the grid out: for a category with subcategories and no products of its own, whose page is then a
+ * way through to them rather than an empty listing. A category with neither keeps the grid, which shows its empty state.
+ */
+export function categoryDocument(showProducts = true): TemplateDocument {
+  const sections: [string, ComponentNode][] = [["category", node("category-browser", {})]];
+  if (showProducts) sections.push(["grid", node("product-grid", {})]);
+  return doc(sections);
+}
+
 /** A product grid under a heading: used for the all-products page and for search results. */
 export function productListDocument(title: string, note?: string): TemplateDocument {
   const intro: [string, ComponentNode][] = [["title", node("heading", { text: title, level: "h1", alignment: "left" })]];

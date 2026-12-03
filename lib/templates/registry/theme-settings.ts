@@ -101,6 +101,14 @@ export const themeSettingDescriptors: SettingDescriptor[] = [
   { id: "lineHeight", type: "range", label: "Line Height", default: 1.5, min: 0.8, max: 2.5, step: 0.1, group: "typography" },
   { id: "pageWidth", type: "range", label: "Page Width", default: 1280, min: 800, max: 1920, unit: "px", group: "layout" },
   { id: "gridGap", type: "range", label: "Grid Gap", default: 24, min: 0, max: 100, unit: "px", group: "layout" },
+  {
+    id: "categoryNavigation",
+    type: "toggle",
+    label: "Category navigation",
+    default: false,
+    group: "layout",
+    help: "Lets shoppers browse your categories at /categories once the theme is published. No menu link is added for you: link to /categories from your menu to show it.",
+  },
   { id: "radius", type: "range", label: "Button Corner Radius", default: 6, min: 0, max: 50, unit: "px", group: "buttons" },
   ...socialDescriptors,
 ];

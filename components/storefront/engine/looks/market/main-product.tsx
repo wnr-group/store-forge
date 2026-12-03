@@ -12,6 +12,17 @@ import type { SectionProps } from "..";
 import { MarketHeart } from "./card-actions";
 import { MarketBuyBox } from "./buy-box";
 import { Badge, Breadcrumbs, PANEL, WRAP, discount } from "./ui";
+import { categoryHref } from "@/lib/storefront/category-tree";
+
+/**
+ * The page trail. With a known category trail (category navigation on, category visible): Home, each category from the top level
+ * down (linked), then the product. Otherwise as before: Home, Shop, the category name alone, then the product.
+ */
+function trailItems(product: ProductDetailData | undefined, basePath: string): { label: string; href?: string }[] {
+  const current = product ? [{ label: product.name }] : [];
+  if (product?.category_path?.length) return [{ label: "Home", href: basePath || "/" }, ...product.category_path.map((c) => ({ label: c.name, href: categoryHref(c.slug, basePath) })), ...current];
+  return [{ label: "Home", href: "/" }, { label: "Shop", href: "/products" }, ...(product?.category ? [{ label: product.category }] : []), ...current];
+}
 
 /**
  * Market product page, laid out like the marketplace one in three columns: the picture panel (with small thumbnails under
@@ -42,7 +53,7 @@ export function MarketMainProduct({ node, context, sectionId }: SectionProps) {
 
   return (
     <section className={cn(WRAP, "py-4 pb-20 lg:pb-6")} {...sfProps}>
-      <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Shop", href: "/products" }, ...(product?.category ? [{ label: product.category }] : []), ...(product ? [{ label: product.name }] : [])]} />
+      <Breadcrumbs items={trailItems(product, String(context.basePath ?? ""))} />
 
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)_320px]">
         <div className="self-start lg:sticky lg:top-[116px]">

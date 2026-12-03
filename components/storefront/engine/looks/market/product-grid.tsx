@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { EmptyProducts, type CardProduct } from "../../ui";
+import { EmptyProducts, activeCollectionOf, emptyListingTitle, listingCollections, type CardProduct } from "../../ui";
 import type { SectionProps } from "..";
 import { MarketListing } from "./listing";
 import { WRAP } from "./ui";
@@ -18,9 +18,9 @@ export function MarketProductGrid({ node, context, sectionId }: SectionProps) {
   return (
     <section id="products" className={cn(WRAP, "pb-10 pt-4")} {...sfProps}>
       {products.length === 0 ? (
-        <EmptyProducts mode={context.mode} title={resource ? "Nothing in this collection yet" : undefined} />
+        <EmptyProducts mode={context.mode} title={emptyListingTitle(resource)} />
       ) : (
-        <MarketListing gridParts={readCardParts(node.settings, false)} listParts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={(context.collections ?? []).map((c) => ({ slug: c.slug, name: c.name }))} activeCollection={resource?.slug ?? null} />
+        <MarketListing gridParts={readCardParts(node.settings, false)} listParts={readCardParts(node.settings, true)} products={products} currency={store.currency ?? "INR"} columns={columns} basePath={String(context.basePath ?? "")} linked={linked} collections={listingCollections(context)} activeCollection={activeCollectionOf(resource)} />
       )}
     </section>
   );

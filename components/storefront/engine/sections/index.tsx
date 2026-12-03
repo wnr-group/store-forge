@@ -30,6 +30,7 @@ import { WishlistPageSection } from "@/components/storefront/wishlist/wishlist-p
 import { CheckoutPageSection } from "@/components/storefront/checkout/checkout-page";
 import { OrderPageSection, OrdersListSection } from "@/components/storefront/checkout/order-page";
 import { AccountSection } from "@/components/storefront/account/account-section";
+import { CategoryBrowserSection } from "./category-browser";
 
 export const SECTION_COMPONENTS: Record<
   string,
@@ -63,6 +64,8 @@ export const SECTION_COMPONENTS: Record<
   orders: OrdersListSection,
   /** The shopper's account area (sign in, orders, tracking, addresses). Only the generated account document uses it; it is not an editor section. */
   account: AccountSection,
+  /** Category navigation (trail, heading, subcategory tiles). Only the generated category documents use it; it is not an editor section. */
+  "category-browser": CategoryBrowserSection,
 };
 
 export function renderSectionComponent(

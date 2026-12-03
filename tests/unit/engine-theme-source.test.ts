@@ -67,7 +67,7 @@ describe("[AC-ENG-001] theme descriptors are the single source of the theme sett
     expect(idsOf("brand")).toEqual(["favicon", "look"]);
     expect(idsOf("colors")).toEqual(["primary", "secondary", "background", "text", "accent", "muted", "border"]);
     expect(idsOf("typography")).toEqual(["headingFont", "bodyFont", "baseSize", "headingWeight", "bodyWeight", "lineHeight"]);
-    expect(idsOf("layout")).toEqual(["pageWidth", "gridGap"]);
+    expect(idsOf("layout")).toEqual(["pageWidth", "gridGap", "categoryNavigation"]);
     expect(idsOf("buttons")).toEqual(["radius"]);
     expect(idsOf("social")).toEqual(Object.keys(ALLOWED_SOCIAL_NETWORKS));
     expect(new Set(themeSettingDescriptors.map((d) => d.id)).size).toBe(themeSettingDescriptors.length);

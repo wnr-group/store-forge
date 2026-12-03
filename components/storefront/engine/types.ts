@@ -1,3 +1,4 @@
+import type { CategoryCrumb, StorefrontCategory } from "@/lib/storefront/category-tree";
 import type { TemplateDocument } from "@/lib/templates/document";
 import type { ProductPresentation } from "@/lib/templates/product-presentation";
 import type { StorefrontData } from "@/lib/templates/types";
@@ -38,6 +39,13 @@ export interface ProductDetailData {
   type?: string | null;
   category?: string | null;
   category_id?: string | null;
+  /** Slug of the main category, as the API sent it (it may be hidden: only `category_path` is safe to link). */
+  category_slug?: string | null;
+  /**
+   * Top level first, ending with the main category. Only set when the store has category navigation on AND the category is
+   * visible in its category tree; otherwise absent, and the product page shows its category exactly as before.
+   */
+  category_path?: CategoryCrumb[];
   collection_id?: string | null;
   image_path?: string | null;
   images?: string[];
@@ -65,6 +73,38 @@ export interface CollectionDetailData {
   }[];
   [key: string]: unknown;
 }
+
+/**
+ * A category page: the category, the products assigned to it directly, its visible subcategories and the trail to it. `kind`
+ * tells the shared product grids this is not a collection (so no collection is marked as the one being shown).
+ */
+export interface CategoryDetailData {
+  kind: "category";
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  image_path?: string | null;
+  products: CollectionProductSummary[];
+  /** Subcategories, in the store's order; empty for a category with none (or one the tree could not place). */
+  children: StorefrontCategory[];
+  /** Top level first, ending with this category. */
+  breadcrumb: CategoryCrumb[];
+  [key: string]: unknown;
+}
+
+/** The category index: every top-level category. */
+export interface CategoryIndexData {
+  kind: "category-index";
+  children: StorefrontCategory[];
+  [key: string]: unknown;
+}
+
+/** True when the page shows a category (or the category index), whose slug must never be read as a collection's. */
+export const isCategoryResource = (resource: unknown): boolean => {
+  const kind = (resource as { kind?: unknown } | null | undefined)?.kind;
+  return kind === "category" || kind === "category-index";
+};
 
 export interface RenderContext {
   store: StorefrontData | {
