@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { StoreLink as Link } from "@/components/storefront/store-link";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
-import { AccountLink } from "@/components/storefront/account-link";
+import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
           <Link href={searchHref} aria-label="Search the store" className={iconBtn}>
             <Search className="size-[19px]" strokeWidth={1.4} aria-hidden />
           </Link>
-          <AccountLink className={iconBtn} />
+          <AccountMenu storeSlug={store.slug} className={iconBtn} />
           {wishlist ? (
             <Link href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "relative")}>
               <Heart className="size-[19px]" strokeWidth={1.4} aria-hidden />
