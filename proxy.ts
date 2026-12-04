@@ -1,7 +1,45 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isSubdomainAppPath, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
-import { resolveStoreHost } from "@/lib/tenant/resolve-host";
+import { customDomainFromHost, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
+import { resolveCustomDomain, resolveStoreHost, type ResolvedStoreHost } from "@/lib/tenant/resolve-host";
 import { updateSession } from "@/lib/supabase/middleware";
+
+/** Answered on every host so a custom domain's routing can be checked over HTTPS (app/.well-known/storeforge-domain). Never rewritten to a storefront. */
+const DOMAIN_PROBE_PATH = "/.well-known/storeforge-domain";
+
+const hostnameOf = (url: string | undefined) => {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
+  }
+};
+
+const unavailable = () => new NextResponse("Service temporarily unavailable. Please try again shortly.", { status: 503, headers: { "retry-after": "10" } });
+
+/**
+ * A request on a customer's own domain (`www.electronics.com`). It resolves to the SAME store as the generated address: the API only
+ * answers for a verified domain of an active store, the domain is never an authorisation, and it never creates a tenant or a store.
+ * The public storefront is served here; sign-in and the dashboard stay on the store's generated address, because session cookies
+ * are per host.
+ */
+async function serveCustomDomain(request: NextRequest, domain: string, root: string | undefined) {
+  if (request.nextUrl.pathname === DOMAIN_PROBE_PATH) return NextResponse.next();
+  let store: ResolvedStoreHost | null;
+  try {
+    store = await resolveCustomDomain(domain);
+  } catch {
+    return unavailable();
+  }
+  if (!store) return new NextResponse("This domain is not connected to a store.", { status: 404 });
+  const { pathname, search } = request.nextUrl;
+  if (isSubdomainAppPath(pathname)) {
+    const generated = storefrontUrl(store.slug, root, store.publicId);
+    if (generated) return NextResponse.redirect(new URL(`${pathname}${search}`, generated), 308);
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = `/s/${store.slug}${pathname === "/" ? "" : pathname}`;
+  return NextResponse.rewrite(url);
+}
 
 export async function proxy(request: NextRequest) {
   // Credentials in a URL end up in history, server logs and Referer headers. If a login form was ever
@@ -19,6 +57,10 @@ export async function proxy(request: NextRequest) {
   request.headers.delete(STORE_HEADER);
 
   const label = storeSlugFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN);
+  if (!label) {
+    const custom = customDomainFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN, hostnameOf(process.env.NEXT_PUBLIC_APP_URL));
+    if (custom) return serveCustomDomain(request, custom, process.env.NEXT_PUBLIC_ROOT_DOMAIN);
+  }
   if (label) {
     // <store>-<publicId>.<root domain> (or the older <store>.<root domain>). The host only SELECTS a store: the public id
     // in it must match the one the API reports for that store, otherwise nothing is served for the host.
@@ -26,13 +68,18 @@ export async function proxy(request: NextRequest) {
     try {
       store = await resolveStoreHost(label);
     } catch {
-      return new NextResponse("Service temporarily unavailable. Please try again shortly.", { status: 503, headers: { "retry-after": "10" } });
+      return unavailable();
     }
     if (!store) {
       // Unknown host: render the storefront's own "not found" (also for /login and /dashboard, which belong to real stores only).
       const url = request.nextUrl.clone();
       url.pathname = `/s/${label}${url.pathname === "/" ? "" : url.pathname}`;
       return NextResponse.rewrite(url);
+    }
+    // Optional: the store asked for its generated address to send visitors to its primary custom domain (the API only reports a domain that is verified AND live,
+    // so this never points at a domain that is not serving). Reads only; the dashboard and sign-in stay here, and the probe path is left alone.
+    if (store.redirectDomain && (request.method === "GET" || request.method === "HEAD") && !isSubdomainAppPath(request.nextUrl.pathname) && request.nextUrl.pathname !== DOMAIN_PROBE_PATH) {
+      return NextResponse.redirect(`https://${store.redirectDomain}${request.nextUrl.pathname}${request.nextUrl.search}`, 308);
     }
     // /login and /dashboard are that store's app (session cookies are per host, so each store host has its own
     // sign-in); everything else is the public storefront (app/s/[slug]), addressed by the store's real slug.

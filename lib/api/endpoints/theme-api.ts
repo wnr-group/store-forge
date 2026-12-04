@@ -2,6 +2,8 @@ import "server-only";
 import { apiRequest, type ApiQuery } from "@/lib/api/client";
 import type {
   ApplyThemeResult,
+  ThemeConfiguration,
+  ThemePreset,
   CurrentTheme,
   PreviewBundle,
   PublishResult,
@@ -50,3 +52,10 @@ export const listVersionsApi = async (organizationId: string, id: string) =>
 
 export const rollbackApi = async (organizationId: string, id: string, versionId: string) =>
   (await apiRequest<PublishResult>(`/store/templates/${id}/rollback`, { method: "POST", json: { versionId }, organizationId })).data;
+
+/** Theme presets: `/themes/:themeId/presets` and `/store/theme/apply-preset`. */
+export const listPresetsApi = async (organizationId: string, themeId: string) =>
+  (await apiRequest<ThemePreset[]>(`/themes/${encodeURIComponent(themeId)}/presets`, { organizationId })).data;
+
+export const applyPresetApi = async (organizationId: string, presetId: string, expectedRevision?: number) =>
+  (await apiRequest<ThemeConfiguration>("/store/theme/apply-preset", { method: "POST", json: expectedRevision ? { presetId, expectedRevision } : { presetId }, organizationId })).data;

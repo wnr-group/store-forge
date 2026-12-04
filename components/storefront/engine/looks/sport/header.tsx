@@ -73,7 +73,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
   const active = (url: string) => (url === "/" ? pathname === "/" : isShopUrl(url) ? pathname.startsWith("/products") : pathname.startsWith(url.replace(/#.*$/, "")));
   const iconBtn = cn("relative inline-flex size-11 items-center justify-center rounded-full text-primary transition-colors duration-200 hover:bg-[var(--surface)]", FOCUS);
-  const countPill = "ml-1.5 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-[var(--surface)] px-2 text-[12px] font-semibold text-secondary";
+  const countPill = "ml-1.5 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-[var(--surface)] px-2 text-[12px] font-semibold text-[var(--secondary-ink,var(--secondary))]";
 
   const searchHref = context.basePath ? `${context.basePath}/search` : "/search";
   const search = useSearchSubmit(searchHref);
@@ -111,7 +111,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
                 onMouseEnter={() => setMega(isMega && collections.length > 0)}
                 onFocus={() => setMega(isMega && collections.length > 0)}
                 aria-expanded={isMega ? mega : undefined}
-                className={cn("relative flex items-center text-[14px] font-medium uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline-none", on ? "text-secondary" : "text-primary hover:text-secondary")}
+                className={cn("relative flex items-center text-[14px] font-medium uppercase tracking-[0.14em] transition-colors duration-200 focus-visible:outline-none", on ? "text-[var(--secondary-ink,var(--secondary))]" : "text-primary hover:text-[var(--secondary-ink,var(--secondary))]")}
               >
                 {l.label}
                 <span aria-hidden className={cn("absolute inset-x-0 bottom-[6px] h-0.5 origin-left bg-primary transition-transform duration-300", on ? "scale-x-100" : "scale-x-0")} />
@@ -122,7 +122,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
 
         <div className="ml-auto flex items-center lg:ml-0 lg:gap-2">
           <form action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} className={cn(search.pending && "opacity-70", "hidden h-11 w-[210px] items-center gap-3 rounded-full bg-[var(--surface)] px-4 text-primary focus-within:ring-2 focus-within:ring-primary/30 xl:flex 2xl:w-[260px]")}>
-            <Search className="size-[19px] shrink-0 text-secondary" strokeWidth={1.75} aria-hidden />
+            <Search className="size-[19px] shrink-0 text-[var(--secondary-ink,var(--secondary))]" strokeWidth={1.75} aria-hidden />
             <input name="q" type="search" placeholder="Search products" aria-label="Search the store" className="min-w-0 flex-1 bg-transparent text-[15px] text-primary outline-none placeholder:text-muted-foreground" />
           </form>
           <Link href="/search" aria-label="Search the store" className={cn(iconBtn, "xl:hidden")}>
@@ -185,7 +185,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
         <nav id="storefront-menu" aria-label="Main" className="border-t border-border bg-background lg:hidden" onClick={() => setOpen(false)}>
           <div className={cn(SHELL, "flex flex-col py-3")}>
             <form action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} onClick={(e) => e.stopPropagation()} className={cn(search.pending && "opacity-70", "mb-2 flex h-12 items-center gap-3 rounded-full bg-[var(--surface)] px-4")}>
-              <Search className="size-[18px] text-secondary" aria-hidden />
+              <Search className="size-[18px] text-[var(--secondary-ink,var(--secondary))]" aria-hidden />
               <input name="q" type="search" placeholder="Search products" aria-label="Search the store" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
             </form>
             {items.map((l) => (
@@ -203,11 +203,11 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
 function MegaColumn({ title, links, onNavigate }: { title: string; links: { label: string; href: string }[]; onNavigate: () => void }) {
   return (
     <div>
-      <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-secondary">{title}</p>
+      <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-[var(--secondary-ink,var(--secondary))]">{title}</p>
       <ul className="mt-6 space-y-4">
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} onClick={onNavigate} className="text-[18px] text-primary transition-colors hover:text-secondary">
+            <Link href={l.href} onClick={onNavigate} className="text-[18px] text-primary transition-colors hover:text-[var(--secondary-ink,var(--secondary))]">
               {l.label}
             </Link>
           </li>

@@ -6,8 +6,10 @@ import { ROUTES } from "@/config/app";
 import { run } from "@/lib/actions/run";
 import { parseInput } from "@/lib/validations/parse";
 import {
+  applyPreset,
   applyTheme,
   getCurrentTheme,
+  getPresets,
   getPreview,
   getPreviewCollectionProducts,
   getPreviewProduct,
@@ -199,5 +201,22 @@ export async function resetPresentationAction(productId: unknown) {
       return result;
     },
     { operation: "product-presentation.reset" },
+  );
+}
+
+export const listPresetsAction = async (themeId: unknown) => run(() => getPresets(parseInput(idSchema, themeId)));
+
+const applyPresetSchema = z.object({ presetId: idSchema, expectedRevision: z.number().int().min(1).optional() });
+
+/** Lays a preset over the draft theme settings. Nothing goes live: the merchant customizes it in the editor, then publishes. */
+export async function applyPresetAction(input: unknown) {
+  return run(
+    async () => {
+      const v = parseInput(applyPresetSchema, input);
+      const result = await applyPreset(v.presetId, v.expectedRevision);
+      revalidatePath(ROUTES.templates);
+      return result;
+    },
+    { operation: "theme.preset.apply" },
   );
 }

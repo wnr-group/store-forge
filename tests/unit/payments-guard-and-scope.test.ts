@@ -118,7 +118,10 @@ describe("regression and scope [layer:FE]", () => {
     // "no workspace" notice (requireWorkspace). Every exported entry point checked above is unchanged.
     // The other: host.ts lets /auth/handoff (the sign-in handoff to a store owner's own host) through as an app path instead of a storefront page; request.ts gains isStoreHostRequest (Host-based; its existing export is unchanged).
     const changedExisting = git("diff", "--name-only", "--diff-filter=MDR", "origin/main", "--", "lib/tenant").split("\n").filter(Boolean);
-    expect(changedExisting.filter((f) => f !== "lib/tenant/context.ts" && f !== "lib/tenant/host.ts" && f !== "lib/tenant/request.ts")).toEqual([]);
+    // Multi-store management: api-workspace.ts finds the host's store among ALL stores of the organization (GET /stores/by-slug/:slug) instead of
+    // only its oldest one, and resolve-host.ts also resolves a verified custom domain and the optional redirect target. host.ts gains
+    // customDomainFromHost. The exported entry points of context.ts are unchanged.
+    expect(changedExisting.filter((f) => !["lib/tenant/context.ts", "lib/tenant/host.ts", "lib/tenant/request.ts", "lib/tenant/api-workspace.ts", "lib/tenant/resolve-host.ts"].includes(f))).toEqual([]);
   });
 });
 
@@ -157,7 +160,9 @@ describe("static scans [layer:STATIC]", () => {
     // onboarding/, where a signed-in visitor lands in lib/auth/home.ts and is routed by lib/supabase/middleware.ts). It is for merchants and
     // adds nothing to any storefront.
     const selfService = (f: string) => /^app\/\(auth\)\/(actions\.ts|signup\/|onboarding\/)/.test(f) || f === "lib/auth/home.ts" || f === "lib/supabase/middleware.ts";
-    const authTouched = files.filter((f) => /^(app\/\(auth\)|lib\/auth|lib\/supabase|proxy\.ts)/.test(f) && f !== "lib/auth/permissions.ts" && f !== "lib/auth/platform.ts" && !selfService(f));
+    // proxy.ts: custom domains. A request on a customer's domain is resolved by the API (verified domains of active stores only) to the same store as
+    // its generated address; it reads no session and enforces no authentication. The optional redirect from the generated address is for reads only.
+    const authTouched = files.filter((f) => /^(app\/\(auth\)|lib\/auth|lib\/supabase|proxy\.ts)/.test(f) && f !== "lib/auth/permissions.ts" && f !== "lib/auth/platform.ts" && f !== "proxy.ts" && !selfService(f));
     // lib/auth/platform.ts decides what PLATFORM STAFF may do (role and permissions from the API); it has nothing to do with shoppers.
     // The storefront checkout is guest checkout: it must never read a session, a token cookie or Supabase.
     const checkoutAuth = files.filter((f) => /^(components\/storefront\/checkout|app\/s\/\[slug\]\/(checkout|orders))\//.test(f)).filter((f) => /readStoredSession|supabase|cookies\(|signIn|login/i.test(read(f)));
@@ -196,6 +201,8 @@ describe("static scans [layer:STATIC]", () => {
           // Sign-in handoff to a store owner's own host: setting a cookie and redirecting needs a route handler. They move no money.
           "app/auth/handoff/route.ts",
           "app/auth/open-store/route.ts",
+          // Answers "is this domain served over HTTPS?" for the API's routing check of a custom domain. Says nothing about any store; moves no money.
+          "app/.well-known/storeforge-domain/route.ts",
           "app/auth/sign-out/route.ts",
         ]);
       },

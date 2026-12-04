@@ -80,3 +80,41 @@ describe("splitStoreLabel", () => {
     expect(splitStoreLabel(label)).toBeNull();
   });
 });
+
+describe("customDomainFromHost", () => {
+  const root = "store-forge.com";
+  it.each([
+    ["www.electronics.com", "www.electronics.com"],
+    ["ELECTRONICS.COM", "electronics.com"],
+    ["www.electronics.com:443", "www.electronics.com"],
+    ["shop.example.co.uk.", "shop.example.co.uk"],
+    ["notstore-forge.com", "notstore-forge.com"], // a look-alike of the platform domain is still a customer's domain
+    ["store-forge.com.evil.test", "store-forge.com.evil.test"],
+  ])("%s is the customer domain %s", async (host, expected) => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost(host, root)).toBe(expected);
+  });
+
+  it.each(["store-forge.com", "www.store-forge.com", "urban-nest-zqkod2.store-forge.com", "STORE-FORGE.COM:443", "my-app-git-main.vercel.app", "localhost:3000", "127.0.0.1:3000", "x.localhost", "", "not a host"])(
+    "%j is never a customer domain",
+    async (host) => {
+      const { customDomainFromHost } = await import("@/lib/tenant/host");
+      expect(customDomainFromHost(host, root)).toBeNull();
+    },
+  );
+
+  it("is never a customer domain without a root domain (single-host deployments), for the app's own host, or without a host", async () => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost("www.electronics.com", undefined)).toBeNull();
+    expect(customDomainFromHost("www.electronics.com", "")).toBeNull();
+    expect(customDomainFromHost("app.example.org", root, "app.example.org")).toBeNull();
+    expect(customDomainFromHost(null, root)).toBeNull();
+  });
+
+  it("works with a root domain that has a port (local development)", async () => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost("lvh.me:3000", "lvh.me:3000")).toBeNull();
+    expect(customDomainFromHost("shop.lvh.me:3000", "lvh.me:3000")).toBeNull();
+    expect(customDomainFromHost("www.electronics.com", "lvh.me:3000")).toBe("www.electronics.com");
+  });
+});

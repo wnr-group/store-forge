@@ -22,7 +22,7 @@ export default async function NoWorkspacePage() {
   if (await getActiveTenant()) redirect(ROUTES.dashboard);
   const brand = await getPublicBranding();
   const description = storeSlug
-    ? `You are signed in as ${user.email ?? "this account"}, which does not belong to this store's workspace. Sign out, then sign in with an account that is a member of this store.`
+    ? `You are signed in as ${user.email ?? "this account"}, which is not a member of this store's workspace, or has not been given access to this store. Ask the store owner to give you access, or sign out and sign in with an account that has it.`
     : `Your account is not linked to an active company. It may have been deactivated or the company suspended. Please contact your ${APP_NAME} administrator or company owner${brand.supportEmail ? ` (${brand.supportEmail})` : ""}.`;
 
   return (
