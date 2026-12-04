@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { ACTIVE_TENANT_COOKIE, ROUTES } from "@/config/app";
+import { ACTIVE_STORE_COOKIE, ACTIVE_TENANT_COOKIE, ROUTES } from "@/config/app";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { isPlatformAdmin } from "@/lib/auth/platform";
 import { getCurrentUser, requireUser } from "@/lib/auth/session";
@@ -34,8 +34,8 @@ const loadWorkspaceData = cache(async (): Promise<WorkspaceData> => {
   const user = await getCurrentUser();
   if (!user) return { memberships: [], active: null, store: null };
   const storeSlug = await getRequestStoreSlug();
-  const preferred = storeSlug ? undefined : (await cookies()).get(ACTIVE_TENANT_COOKIE)?.value;
-  return loadWorkspaceViaApi(storeSlug, preferred);
+  const jar = storeSlug ? null : await cookies();
+  return loadWorkspaceViaApi(storeSlug, jar?.get(ACTIVE_TENANT_COOKIE)?.value, jar?.get(ACTIVE_STORE_COOKIE)?.value);
 });
 
 /** All tenants the validated user belongs to (shares the request's single workspace transaction). */
@@ -102,6 +102,8 @@ export async function requireActiveTenant(permission?: Permission): Promise<Tena
 
 /** Persist the preferred tenant. Callers must have verified membership first. */
 export async function setActiveTenantCookie(tenantId: string) {
+  // A store belongs to one workspace: a remembered store of the previous workspace must not carry over.
+  (await cookies()).delete(ACTIVE_STORE_COOKIE);
   (await cookies()).set(ACTIVE_TENANT_COOKIE, tenantId, {
     httpOnly: true,
     sameSite: "lax",
@@ -109,4 +111,19 @@ export async function setActiveTenantCookie(tenantId: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+}
+
+/** Persist the preferred store (single-host deployments). Callers must have verified the store belongs to the active workspace first. */
+export async function setActiveStoreCookie(storeId: string) {
+  (await cookies()).set(ACTIVE_STORE_COOKIE, storeId, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+}
+
+export async function clearActiveStoreCookie() {
+  (await cookies()).delete(ACTIVE_STORE_COOKIE);
 }
