@@ -22,6 +22,7 @@ import { useTracker } from "../tracking/tracking-provider";
 import type { SectionProps } from "../engine/looks";
 import { DiscountBox } from "./discount-box";
 import { Field, SectionHead, formatDays, INPUT, MUTED, Notice, PageTitle, PRIMARY_BUTTON, Row, SHELL, TaxBreakdown, pageStyle } from "./checkout-ui";
+import { QtyStepper } from "../cart/qty-stepper";
 import { payWithRazorpay } from "./razorpay";
 
 type FormState = {
@@ -628,6 +629,14 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{line.name}</span>
                       {line.variantTitle ? <span className={cn("block text-[14px]", MUTED)}>{line.variantTitle}</span> : null}
+                      {cart ? (
+                        <span className="mt-2 flex items-center gap-3">
+                          <QtyStepper value={line.quantity} onChange={(n) => cart.setQuantity(line.key, n)} label={line.name} />
+                          <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className="text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] text-[color:var(--sf-color-muted)] transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                            Remove
+                          </button>
+                        </span>
+                      ) : null}
                     </span>
                     <span className="tabular-nums">{money(line.unitPriceMinor * line.quantity)}</span>
                   </li>
