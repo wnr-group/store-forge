@@ -15,12 +15,13 @@ import { clearCartKey, getCartKey, takePrefill } from "@/lib/checkout/cart-key";
 import { newIdempotencyKey, rememberOrder } from "@/lib/checkout/my-orders";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { addressSchema, customerSchema, PHONE_PATTERN, PINCODE_PATTERN } from "@/lib/validations/checkout";
+import { Lock, ShieldCheck, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useOptionalCart } from "../cart/cart-provider";
 import { useTracker } from "../tracking/tracking-provider";
 import type { SectionProps } from "../engine/looks";
 import { DiscountBox } from "./discount-box";
-import { Field, formatDays, INPUT, MUTED, Notice, PageTitle, PRIMARY_BUTTON, Row, SHELL, TaxBreakdown, pageStyle } from "./checkout-ui";
+import { Field, SectionHead, formatDays, INPUT, MUTED, Notice, PageTitle, PRIMARY_BUTTON, Row, SHELL, TaxBreakdown, pageStyle } from "./checkout-ui";
 import { payWithRazorpay } from "./razorpay";
 
 type FormState = {
@@ -412,14 +413,14 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
           </Link>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="grid items-start gap-10 pt-10 md:pt-12 lg:grid-cols-[minmax(0,1fr)_25.25rem] lg:gap-16">
-          <div className="grid gap-12">
+        <form onSubmit={submit} noValidate className="grid items-start gap-10 pt-10 md:pt-12 lg:grid-cols-[minmax(0,1fr)_26rem] lg:gap-16">
+          <div className="grid gap-14">
             <fieldset className="grid gap-5">
-              <legend className="mb-1 text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]">Contact</legend>
-              <Field label="Full name" htmlFor="co-name" error={err("fullName")}>
-                <input id="co-name" className={INPUT} autoComplete="name" value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} aria-invalid={!!err("fullName")} />
-              </Field>
-              <div className="grid gap-5 sm:grid-cols-2">
+              <legend className="contents"><SectionHead n={1}>Contact</SectionHead></legend>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                <Field label="Full name" htmlFor="co-name" error={err("fullName")}>
+                  <input id="co-name" className={INPUT} autoComplete="name" value={form.fullName} onChange={(e) => set({ fullName: e.target.value })} aria-invalid={!!err("fullName")} />
+                </Field>
                 <Field label="Email" htmlFor="co-email" error={err("email")}>
                   <input id="co-email" type="email" inputMode="email" className={INPUT} autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} aria-invalid={!!err("email")} />
                 </Field>
@@ -435,7 +436,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
             </fieldset>
 
             <fieldset className="grid gap-5">
-              <legend className="mb-1 text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]">Delivery address</legend>
+              <legend className="contents"><SectionHead n={2}>Delivery address</SectionHead></legend>
               {savedAddresses.length ? (
                 <Field label="Use a saved address" htmlFor="co-saved">
                   <select
@@ -456,12 +457,14 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
                   </select>
                 </Field>
               ) : null}
-              <Field label="Address" htmlFor="co-line1" error={err("line1")}>
-                <input id="co-line1" className={INPUT} autoComplete="address-line1" value={form.line1} onChange={(e) => set({ line1: e.target.value })} aria-invalid={!!err("line1")} />
-              </Field>
-              <Field label="Apartment, suite, landmark (optional)" htmlFor="co-line2" error={err("line2")}>
-                <input id="co-line2" className={INPUT} autoComplete="address-line2" value={form.line2} onChange={(e) => set({ line2: e.target.value })} />
-              </Field>
+              <div className="grid gap-5 sm:grid-cols-2">
+                <Field label="Address" htmlFor="co-line1" error={err("line1")}>
+                  <input id="co-line1" className={INPUT} autoComplete="address-line1" value={form.line1} onChange={(e) => set({ line1: e.target.value })} aria-invalid={!!err("line1")} />
+                </Field>
+                <Field label="Apartment, suite, landmark (optional)" htmlFor="co-line2" error={err("line2")}>
+                  <input id="co-line2" className={INPUT} autoComplete="address-line2" value={form.line2} onChange={(e) => set({ line2: e.target.value })} />
+                </Field>
+              </div>
               <div className="grid gap-5 sm:grid-cols-3">
                 <Field label="City" htmlFor="co-city" error={err("city")}>
                   <input id="co-city" className={INPUT} autoComplete="address-level2" value={form.city} onChange={(e) => set({ city: e.target.value })} aria-invalid={!!err("city")} />
@@ -489,7 +492,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
 
             {!form.billingSame ? (
               <fieldset className="grid gap-5">
-                <legend className="mb-1 text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]">Billing address</legend>
+                <legend className="contents"><SectionHead n={3}>Billing address</SectionHead></legend>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <Field label="Full name" htmlFor="bo-name" error={err("bFullName")}>
                     <input id="bo-name" className={INPUT} value={form.bFullName} onChange={(e) => set({ bFullName: e.target.value })} />
@@ -526,7 +529,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
             ) : null}
 
             <fieldset className="grid gap-4" aria-describedby={err("shipping") ? "co-shipping-error" : undefined}>
-              <legend className="mb-1 text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]">Delivery method</legend>
+              <legend className="contents"><SectionHead n={4}>Delivery method</SectionHead></legend>
               {!addressReady ? (
                 <p className={cn("text-[16px]", MUTED)}>Enter your state and PIN code to see delivery options.</p>
               ) : shippingBusy && !shipping ? (
@@ -538,10 +541,10 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
               ) : shipping && !shipping.configured ? (
                 <p className={cn("text-[16px]", MUTED)}>Delivery is arranged by the store after you order.</p>
               ) : shipping ? (
-                <ul className="grid gap-3">
+                <ul className="grid gap-3 md:grid-cols-2">
                   {shipping.options.map((o) => (
                     <li key={o.methodId}>
-                      <label className={cn("flex cursor-pointer items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-4 py-4 transition-colors", methodId === o.methodId ? "border-foreground" : "border-border hover:border-foreground/60")}>
+                      <label className={cn("flex cursor-pointer items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-5 py-5 transition-colors", methodId === o.methodId ? "border-foreground bg-secondary/40 shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border hover:border-foreground/60")}>
                         <input type="radio" name="shipping" className="mt-1 size-4 accent-[var(--primary)]" checked={methodId === o.methodId} onChange={() => setPicked(o.methodId)} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-[16px] font-medium">{o.name}</span>
@@ -568,14 +571,14 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
             </fieldset>
 
             <fieldset className="grid gap-4">
-              <legend className="mb-1 text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]">Payment</legend>
+              <legend className="contents"><SectionHead n={5}>Payment</SectionHead></legend>
               {options && !options.razorpayAvailable && !codAllowedHere ? (
                 <Notice tone="error">This store is not accepting orders right now: no payment method is set up.</Notice>
               ) : (
-                <ul className="grid gap-3">
+                <ul className="grid gap-3 md:grid-cols-2">
                   {options?.razorpayAvailable ? (
                     <li>
-                      <label className={cn("flex cursor-pointer items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-4 py-4", method === "razorpay" ? "border-foreground" : "border-border hover:border-foreground/60")}>
+                      <label className={cn("flex cursor-pointer items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-5 py-5", method === "razorpay" ? "border-foreground bg-secondary/40 shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border hover:border-foreground/60")}>
                         <input type="radio" name="payment" className="mt-1 size-4 accent-[var(--primary)]" checked={method === "razorpay"} onChange={() => setPref("razorpay")} />
                         <span className="flex-1">
                           <span className="block text-[16px] font-medium">Pay online</span>
@@ -586,7 +589,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
                   ) : null}
                   {options?.codAvailable ? (
                     <li>
-                      <label className={cn("flex items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-4 py-4", codAllowedHere ? "cursor-pointer" : "cursor-not-allowed opacity-60", method === "cod" ? "border-foreground" : "border-border hover:border-foreground/60")}>
+                      <label className={cn("flex items-start gap-4 border bg-white rounded-[var(--pg-panel-radius,0px)] px-5 py-5", codAllowedHere ? "cursor-pointer" : "cursor-not-allowed opacity-60", method === "cod" ? "border-foreground bg-secondary/40 shadow-[inset_0_0_0_1px_var(--foreground)]" : "border-border hover:border-foreground/60")}>
                         <input type="radio" name="payment" className="mt-1 size-4 accent-[var(--primary)]" disabled={!codAllowedHere} checked={method === "cod"} onChange={() => setPref("cod")} />
                         <span className="flex-1">
                           <span className="block text-[16px] font-medium">Cash on delivery</span>
@@ -609,8 +612,8 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
             </fieldset>
           </div>
 
-          <aside aria-label="Order summary" className="border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,none)] px-6 pb-9 pt-7 sm:px-9 sm:pt-[30px] lg:sticky lg:top-24">
-            <h2 className="text-[13px] font-normal [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)] text-[color:var(--sf-color-muted)]" style={{ fontFamily: "var(--sf-font-heading)" }}>
+          <aside aria-label="Order summary" className="border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,0_30px_60px_-40px_rgb(0_0_0/0.25))] px-6 pb-9 pt-8 sm:px-10 sm:pt-10 lg:sticky lg:top-24">
+            <h2 className="text-[1.6rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>
               Order summary
             </h2>
             <ul className="mt-5 grid gap-4">
@@ -618,9 +621,9 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
                 const img = publicImageUrl(line.imagePath);
                 return (
                   <li key={line.key} className="flex gap-3 text-[15px]">
-                    <span className="relative block aspect-[3/4] w-14 shrink-0 overflow-hidden bg-secondary">
-                      {img ? <Image src={img} alt="" fill sizes="56px" className="object-cover" /> : null}
-                      <span className="absolute right-0 top-0 bg-foreground px-1.5 text-[12px] text-background">{line.quantity}</span>
+                    <span className="relative block aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-[calc(var(--pg-radius,0px)*0.6)] bg-secondary">
+                      {img ? <Image src={img} alt="" fill sizes="64px" className="object-cover" /> : null}
+                      <span className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-foreground text-[11px] text-background">{line.quantity}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate">{line.name}</span>
@@ -646,7 +649,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
                 <TaxBreakdown tax={quote.tax} currency={currency} />
               </div>
             ) : null}
-            <dl className="mt-6">
+            <dl className="mt-6 text-[1.25rem]">
               <Row strong label="Total" value={quote ? money(quote.totalMinor) : money(Math.max(0, subtotal - (discount?.discountMinor ?? 0)))} />
             </dl>
             {!quote ? <p className={cn("mt-3 text-[13px]", MUTED)}>The final total, with delivery and GST, appears once your address and payment method are chosen.</p> : null}
@@ -681,6 +684,11 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
               {submitting ? "Placing your order…" : method === "cod" ? "Place order" : "Pay now"}
             </button>
             <p className={cn("mt-3 text-center text-[13px]", MUTED)}>Prices are confirmed by the store when you place the order.</p>
+            <ul className={cn("mt-6 grid gap-2 border-t border-border pt-5 text-[13px]", MUTED)}>
+              <li className="flex items-center gap-2"><Lock className="size-3.5" aria-hidden />Secure, encrypted checkout</li>
+              <li className="flex items-center gap-2"><Truck className="size-3.5" aria-hidden />Delivered across India</li>
+              <li className="flex items-center gap-2"><ShieldCheck className="size-3.5" aria-hidden />Pay by UPI, card, net banking or cash on delivery</li>
+            </ul>
           </aside>
         </form>
       )}

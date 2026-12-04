@@ -11,7 +11,7 @@ import type { SectionProps } from "../engine/looks";
 import { Field, INPUT, MUTED, Notice, PageTitle, PRIMARY_BUTTON, SECONDARY_BUTTON, SHELL, pageStyle } from "../checkout/checkout-ui";
 import { AccountAddresses } from "./account-addresses";
 import { AccountOrderDetail, AccountOrders } from "./account-orders";
-import { AccountFrame, Skeleton, useSignInRedirect } from "./account-shell";
+import { AccountFrame, CARD, CARD_TITLE, Skeleton, useSignInRedirect } from "./account-shell";
 
 /**
  * Every page of the shopper's account area (sign in, create an account, overview, orders, one order, addresses) is this one
@@ -92,7 +92,7 @@ function AuthView({ storeSlug, mode, next, storeName }: { storeSlug: string; mod
   }
 
   return (
-    <div className="mx-auto grid max-w-xl gap-8">
+    <div className="mx-auto grid max-w-xl gap-8 text-center [&_form]:text-left">
       <PageTitle crumbs={[{ label: "Home", href: "/" }, { label: register ? "Create account" : "Sign in" }]} title={register ? "Create account" : "Sign in"} />
       <p className={cn("text-[16px] leading-7", MUTED)}>
         {toCheckout ? "Sign in or create an account to place your order. Your bag is saved." : register ? `Create an account to order from ${storeName} and follow your deliveries.` : `Sign in to see your orders from ${storeName}.`}
@@ -208,9 +208,9 @@ function ProfileView({ storeSlug }: { storeSlug: string }) {
   if (!profile) return <Skeleton label="Loading your account" />;
 
   return (
-    <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-      <form onSubmit={save} noValidate className="grid content-start gap-5">
-        <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Your details</h2>
+    <div className="grid gap-8 xl:grid-cols-2">
+      <form onSubmit={save} noValidate className={cn(CARD, "grid content-start gap-5")}>
+        <h2 className={CARD_TITLE} style={{ fontFamily: "var(--sf-font-heading)" }}>Your details</h2>
         {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
         <Field label="Full name" htmlFor="pf-name" error={errors.fullName}>
           <input id="pf-name" className={INPUT} autoComplete="name" value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))} aria-invalid={!!errors.fullName} />
@@ -226,9 +226,9 @@ function ProfileView({ storeSlug }: { storeSlug: string }) {
         </button>
       </form>
 
-      <div className="grid content-start gap-12">
-        <form onSubmit={changePassword} noValidate className="grid gap-5">
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Change password</h2>
+      <div className="grid content-start gap-8">
+        <form onSubmit={changePassword} noValidate className={cn(CARD, "grid gap-5")}>
+          <h2 className={CARD_TITLE} style={{ fontFamily: "var(--sf-font-heading)" }}>Change password</h2>
           {pwMessage ? <Notice tone={pwMessage.tone}>{pwMessage.text}</Notice> : null}
           <Field label="Current password" htmlFor="pw-current" error={pwErrors.currentPassword}>
             <input id="pw-current" type="password" className={INPUT} autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} aria-invalid={!!pwErrors.currentPassword} />
@@ -244,8 +244,8 @@ function ProfileView({ storeSlug }: { storeSlug: string }) {
           </button>
         </form>
 
-        <div className="grid gap-3 text-[16px]">
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Shortcuts</h2>
+        <div className={cn(CARD, "grid gap-3 text-[16px]")}>
+          <h2 className={CARD_TITLE} style={{ fontFamily: "var(--sf-font-heading)" }}>Shortcuts</h2>
           <Link href="/account/orders" className="underline underline-offset-4">
             Your orders and tracking
           </Link>

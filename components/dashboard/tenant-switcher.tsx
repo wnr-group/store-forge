@@ -2,6 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Building2, Check, ChevronsUpDown, Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { switchTenantAction } from "@/app/(dashboard)/actions";
@@ -31,6 +32,7 @@ type Props = {
 
 /** Workspace switcher. The server re-verifies membership; the id here is only a request. */
 export function TenantSwitcher({ activeTenantId, tenants, storeName, stores = [], activeStoreId = null, compact = false }: Props) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const active = tenants.find((t) => t.id === activeTenantId);
 
@@ -50,7 +52,7 @@ export function TenantSwitcher({ activeTenantId, tenants, storeName, stores = []
       const result = await openStoreDashboardAction(id);
       if (!result.ok) return void toast.error(result.error);
       if (result.data?.url) window.location.assign(result.data.url);
-      else toast.error("This deployment has no store addresses, so only one store dashboard is available.");
+      else if (result.data?.switched) router.refresh();
     });
   };
 

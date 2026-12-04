@@ -1,7 +1,7 @@
 import "server-only";
 import { isRole } from "@/lib/auth/permissions";
 import { getCurrentOrganizationApi, listMyOrganizationsApi, type OrganizationSummaryApi } from "@/lib/api/endpoints/organization-api";
-import { getStoreBySlugApi } from "@/lib/api/endpoints/stores-api";
+import { getStoreByIdApi, getStoreBySlugApi } from "@/lib/api/endpoints/stores-api";
 import { setActiveStore } from "@/lib/tenant/active-store";
 import type { StoreApi } from "@/lib/api/endpoints/store-api";
 import type { MemberPermissions } from "@/lib/domain/enums";
@@ -48,7 +48,7 @@ const toStore = (s: StoreApi, tenantId: string): Store => ({
  * same way: the API refuses a store-specific request that names no store. There is no endpoint that maps a store address to an
  * organization for a signed-in member, so this costs one call per membership.
  */
-export async function loadWorkspaceViaApi(storeSlug: string | null, preferredId: string | undefined): Promise<WorkspaceData> {
+export async function loadWorkspaceViaApi(storeSlug: string | null, preferredId: string | undefined, preferredStoreId?: string): Promise<WorkspaceData> {
   const memberships = (await listMyOrganizationsApi()).filter((o) => isRole(o.role)).map(toMembership);
   if (memberships.length === 0) return { memberships, active: null, store: null };
 
@@ -71,6 +71,15 @@ export async function loadWorkspaceViaApi(storeSlug: string | null, preferredId:
 
   const active = resolveActiveTenant(memberships, preferredId);
   if (!active) return { memberships, active: null, store: null };
+  // On a single-host deployment (no store addresses) the shopper-chosen store, remembered in a cookie, is used when it still belongs to
+  // this organization and is not archived; the API answers "not found" for anything else and the first store is used instead.
+  if (preferredStoreId) {
+    const chosen = await getStoreByIdApi(active.tenant.id, preferredStoreId).catch(() => null);
+    if (chosen && chosen.status !== "archived") {
+      setActiveStore(active.tenant.id, chosen.id);
+      return { memberships, active, store: toStore(chosen, active.tenant.id) };
+    }
+  }
   const current = await getCurrentOrganizationApi(active.tenant.id);
   // Every store-specific API call must name its store. Off a store host the dashboard works on the organization's first store (the one this
   // call reports); the API still checks the caller's access to it.

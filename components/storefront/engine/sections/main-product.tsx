@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { lookHasCart } from "../looks";
 import { AddToBag } from "@/components/storefront/cart/add-to-bag";
 import { effectiveGalleryLayout, effectiveMediaPosition, isHiddenFor, presentationOf } from "@/lib/templates/product-presentation";
+import { lookOf } from "@/lib/templates/engine/theme-style";
 import { CategoryTrail } from "./category-browser";
 
 interface MainProductSectionProps {
@@ -56,17 +57,19 @@ export function MainProductSection({ node, context, sectionId }: MainProductSect
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const mediaRight = mediaPosition === "right";
+  // Boutique (Maison): a gallery at half the page width is a poster; keep the pair to a refined width, centred.
+  const compact = lookOf(context.theme) === "boutique";
 
   return (
-    <section className={cn(CONTAINER, "py-8 sm:py-12 lg:py-16")} {...sfProps}>
+    <section className={cn(CONTAINER, "py-8 sm:py-12 lg:py-16", compact && "lg:py-8")} {...sfProps}>
       {/* Only with a known category trail (category navigation on, category visible); otherwise the page is exactly as before. */}
       {product?.category_path?.length ? (
         <div className="mb-6 sm:mb-8">
           <CategoryTrail basePath={String(context.basePath ?? "")} crumbs={product.category_path} current={product.name} />
         </div>
       ) : null}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16">
-        <div className={cn("space-y-3", mediaRight && "lg:order-2")}>
+      <div className={cn("grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16", compact && !stacked && (mediaRight ? "lg:grid-cols-[minmax(0,44rem)_auto] lg:justify-center lg:gap-24" : "lg:grid-cols-[auto_minmax(0,44rem)] lg:justify-center lg:gap-24"))}>
+        <div className={cn("space-y-3", mediaRight && "lg:order-2", compact && !stacked && "lg:w-[calc((100svh-9rem)*0.68)] lg:min-w-[22rem]")}>
           {stacked ? (
             stackedPaths.length > 0 ? (
               <ul className="space-y-3" aria-label="Product pictures" data-gallery="stacked">

@@ -13,7 +13,7 @@ export const TITLE = "mt-[var(--pg-title-mt,1.5rem)] border-b-[length:var(--pg-t
 export const TITLE_STYLE = { fontFamily: "var(--sf-font-heading)", fontWeight: "var(--pg-title-weight, var(--sf-font-heading-weight, 500))" } as const;
 export const MUTED = "text-[color:var(--sf-color-muted)]";
 export const SHELL = "mx-auto w-full max-w-[var(--sf-page-width,96rem)] px-5 md:px-10";
-export const INPUT = "h-[var(--pg-field-h,3.5rem)] w-full rounded-[var(--pg-radius,0px)] border border-border bg-white px-5 text-[16px] text-foreground outline-none transition-colors placeholder:text-[color:var(--sf-color-muted)] focus-visible:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
+export const INPUT = "h-[var(--pg-field-h,3.5rem)] w-full rounded-[var(--pg-radius,0px)] border border-border bg-white px-4 text-[16px] text-foreground outline-none transition-colors placeholder:text-[color:var(--sf-color-muted)] focus-visible:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60";
 const BUTTON = "flex h-[var(--pg-btn-h,3.5rem)] w-full items-center justify-center rounded-[var(--pg-btn-radius,0px)] text-[length:var(--pg-btn-size,13px)] font-[number:var(--pg-btn-weight,450)] [text-transform:var(--pg-btn-case,uppercase)] tracking-[var(--pg-btn-track,0.15em)] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60";
 export const PRIMARY_BUTTON = BUTTON + " bg-[color:var(--pg-btn-bg,var(--primary))] text-[color:var(--pg-btn-fg,var(--primary-foreground))] hover:brightness-110";
 export const SECONDARY_BUTTON = BUTTON + " border border-border bg-white text-foreground hover:border-foreground";
@@ -25,6 +25,12 @@ export const SECONDARY_BUTTON = BUTTON + " border border-border bg-white text-fo
  * are the Boutique design.
  */
 const PAGE_STYLES: Record<string, Record<string, string>> = {
+  boutique: {
+    "--pg-radius": "0.875rem", "--pg-field-h": "2.875rem", "--pg-panel-radius": "1.5rem", "--pg-panel-shadow": "0 30px 70px -45px rgb(0 0 0 / 0.35)",
+    "--pg-btn-radius": "9999px", "--pg-btn-h": "3.125rem", "--pg-btn-size": "14px", "--pg-btn-weight": "500", "--pg-btn-case": "uppercase", "--pg-btn-track": "0.14em",
+    "--pg-label-case": "none", "--pg-label-track": "0em",
+    "--pg-title-size": "2.5rem", "--pg-title-size-md": "3.5rem", "--pg-title-border": "0px", "--pg-title-pb": "0.5rem", "--pg-title-pb-md": "0.5rem",
+  },
   market: {
     "--pg-radius": "0.375rem", "--pg-field-h": "3.25rem", "--pg-panel-radius": "0.75rem", "--pg-panel-shadow": "0 1px 2px rgb(0 0 0 / 0.06)",
     "--pg-btn-radius": "0.5rem", "--pg-btn-h": "3.25rem", "--pg-btn-bg": "var(--accent)", "--pg-btn-fg": "var(--accent-foreground)", "--pg-btn-size": "16px", "--pg-btn-weight": "600", "--pg-btn-case": "none", "--pg-btn-track": "0em",
@@ -74,6 +80,20 @@ export function PageTitle({ crumbs, title }: { crumbs: { label: string; href?: s
         {title}
       </h1>
     </>
+  );
+}
+
+/** A numbered section heading of the checkout form: a hairline-ringed step number beside a display-font title. */
+export function SectionHead({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <div className="mb-2 flex items-center gap-4 border-b border-border pb-4">
+      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background text-[13px] tabular-nums">
+        {n}
+      </span>
+      <span className="text-[1.5rem] leading-none md:text-[1.75rem]" style={DISPLAY}>
+        {children}
+      </span>
+    </div>
   );
 }
 

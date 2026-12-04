@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArchiveRestore, Archive, ExternalLink, Globe, Loader2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { archiveStoreAction, openStoreDashboardAction, restoreStoreAction } from "@/app/(dashboard)/dashboard/stores/actions";
@@ -16,6 +17,7 @@ type Props = { storeId: string; name: string; archived: boolean; canArchive: boo
 /** What can be done with one store in the list. Archive/restore are for the owner; the API refuses anyone else and a plan with no room. */
 export function StoreRowActions({ storeId, name, archived, canArchive, canRestore, isCurrent, hideLinks = false }: Props) {
   const [confirm, setConfirm] = useState<null | "archive" | "restore">(null);
+  const router = useRouter();
   const [opening, startOpen] = useTransition();
   const [restoring, startRestore] = useTransition();
 
@@ -24,7 +26,10 @@ export function StoreRowActions({ storeId, name, archived, canArchive, canRestor
       const res = await openStoreDashboardAction(storeId);
       if (!res.ok) return void toast.error(res.error);
       if (res.data?.url) window.location.assign(res.data.url);
-      else toast.error("This deployment has no store addresses, so another store's dashboard cannot be opened separately.");
+      else if (res.data?.switched) {
+        toast.success(`Now working on ${name}`);
+        router.refresh();
+      }
     });
 
   // Restoring needs no confirmation (nothing is lost), but it can be refused by the plan: show the API's message.

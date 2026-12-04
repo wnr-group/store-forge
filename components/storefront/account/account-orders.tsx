@@ -47,10 +47,10 @@ export function AccountOrders({ storeSlug }: { storeSlug: string }) {
 
   return (
     <div className="grid gap-6">
-      <ul className="border-b border-border">
+      <ul className="grid gap-3">
         {data.items.map((o) => (
-          <li key={o.orderNumber} className="border-t border-border">
-            <Link href={`/account/orders/${o.orderNumber}`} className="grid gap-x-6 gap-y-1 py-5 text-[16px] hover:bg-secondary/40 md:grid-cols-[8rem_1fr_9rem_8rem] md:items-center">
+          <li key={o.orderNumber}>
+            <Link href={`/account/orders/${o.orderNumber}`} className="grid gap-x-6 gap-y-1 rounded-[var(--pg-panel-radius,0px)] border border-border bg-white px-6 py-5 text-[16px] shadow-[var(--pg-panel-shadow,none)] transition-colors hover:border-foreground/60 md:grid-cols-[8rem_1fr_9rem_8rem] md:items-center">
               <span className="font-medium">Order #{o.orderNumber}</span>
               <span className={MUTED}>
                 {dateOnly(o.placedAt)} · {o.firstItemName ?? "Items"}
@@ -174,13 +174,13 @@ export function AccountOrderDetail({ storeSlug, orderNumber }: { storeSlug: stri
         ) : null}
 
         <div>
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Order tracking</h2>
+          <h2 className="text-[1.4rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>Order tracking</h2>
           <OrderTimeline steps={buildTimeline(order)} />
         </div>
 
         {order.shipments.length ? (
           <div className="grid gap-4">
-            <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Shipment</h2>
+            <h2 className="text-[1.4rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>Shipment</h2>
             {order.shipments.map((s, idx) => (
               <div key={`${s.awb ?? "parcel"}-${idx}`} className="border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,none)] p-5 text-[16px]">
                 <dl className="grid gap-1.5">
@@ -210,7 +210,7 @@ export function AccountOrderDetail({ storeSlug, orderNumber }: { storeSlug: stri
         ) : null}
 
         <div>
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Items</h2>
+          <h2 className="text-[1.4rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>Items</h2>
           <ul className="mt-4 border-b border-border">
             {order.items.map((i, idx) => (
               <li key={`${i.name}-${idx}`} className="flex justify-between gap-4 border-t border-border py-4 text-[16px]">
@@ -231,7 +231,7 @@ export function AccountOrderDetail({ storeSlug, orderNumber }: { storeSlug: stri
         </div>
 
         <div className="grid gap-1 text-[16px]">
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>Delivery address</h2>
+          <h2 className="text-[1.4rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>Delivery address</h2>
           <p className="mt-3">{a.fullName}</p>
           <p>{[a.line1, a.line2].filter(Boolean).join(", ")}</p>
           <p>
