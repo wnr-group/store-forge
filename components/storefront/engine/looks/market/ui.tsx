@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ChevronRight } from "lucide-react";
 import { formatBagPrice } from "@/lib/cart/format";
 import { cn } from "@/lib/utils";

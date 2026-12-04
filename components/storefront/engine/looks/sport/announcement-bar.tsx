@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { cn } from "@/lib/utils";
 import { themeToStyle } from "@/lib/templates/engine/theme-style";
 import type { SectionProps } from "..";

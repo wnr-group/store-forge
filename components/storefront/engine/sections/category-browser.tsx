@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ChevronRight } from "lucide-react";
 import { categoryHref, type CategoryCrumb, type StorefrontCategory } from "@/lib/storefront/category-tree";
 import { publicImageUrl } from "@/lib/storage/paths";

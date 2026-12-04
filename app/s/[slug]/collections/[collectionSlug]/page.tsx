@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { getPublishedCollectionPage } from "@/services/storefront.service";
 
@@ -20,5 +21,5 @@ export default async function CollectionPage({ params }: Params) {
   if (slug !== slug.toLowerCase()) notFound();
   const page = await getPublishedCollectionPage(slug, collectionSlug);
   if (!page) notFound();
-  return <PublishedView store={page.store} frame={page} document={page.layout.template.document as unknown as TemplateDocument} resource={page.resource} />;
+  return <PublishedView store={page.store} frame={page} basePath={await getStorefrontBasePath(slug)} document={page.layout.template.document as unknown as TemplateDocument} resource={page.resource} />;
 }

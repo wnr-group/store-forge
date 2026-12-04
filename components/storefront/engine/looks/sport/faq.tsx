@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { RichText } from "../../richtext-renderer";

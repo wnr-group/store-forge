@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { cn } from "@/lib/utils";
 import { lookCard, type SectionProps } from "../engine/looks";
 import { SHELL } from "../engine/looks/boutique/shell";

@@ -1,7 +1,7 @@
 import React from "react";
 import { ArrowUpRight, Leaf } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext } from "../types";
 import { publicImageUrl } from "@/lib/storage/paths";

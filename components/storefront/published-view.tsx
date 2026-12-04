@@ -10,12 +10,14 @@ type Frame = { layout: Pick<PublicLayoutApi, "theme" | "groups">; collections: P
 /**
  * Renders one storefront page with the same engine the editor preview uses. `frame` carries the store's published
  * theme and header/footer/announcement; without a published design the engine's built-in chrome is used. Links are
- * rooted at "" because a store lives at the root of its own address.
+ * rooted at `basePath`: "" on the store's own address, `/s/{slug}` on the platform's shared address (the caller reads it with
+ * `getStorefrontBasePath`). It is always a string here, so product cards are linked; only the editor leaves it undefined.
  */
 export function PublishedView({
   store,
   document,
   frame,
+  basePath,
   resource,
   page,
   adapt,
@@ -23,6 +25,8 @@ export function PublishedView({
   store: PublicStorefront;
   document: TemplateDocument;
   frame: Frame;
+  /** Where the store lives on this request's address: "" (its own address) or `/s/{slug}` (the shared address). */
+  basePath: string;
   resource?: Record<string, unknown>;
   /** A generated page the merchant can design: their edited version, if saved in the theme, replaces `document`. */
   page?: PageKey;
@@ -38,7 +42,7 @@ export function PublishedView({
     groupHeader: frame?.layout.groups.header ?? undefined,
     groupFooter: frame?.layout.groups.footer ?? undefined,
     groupAnnouncement: frame?.layout.groups.announcement ?? undefined,
-    basePath: "",
+    basePath,
   };
   const chosen = page ? resolvePageDocument(context.theme, page, document) : document;
   return <TemplateRenderer document={adapt && chosen !== document ? adapt(chosen) : chosen} mode="public" context={context} />;

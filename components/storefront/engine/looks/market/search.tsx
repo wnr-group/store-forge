@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { FileClock, LayoutGrid, Package, Search } from "lucide-react";
 import { formatBagPrice } from "@/lib/cart/format";
 import { cn } from "@/lib/utils";

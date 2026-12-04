@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { productListDocument } from "@/lib/storefront/documents";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
 
@@ -19,5 +20,5 @@ export default async function ProductsPage({ params }: Params) {
   const store = await getPublicStorefront(slug);
   if (!store) notFound();
   const frame = await getPublishedFrame(slug);
-  return <PublishedView store={store} frame={frame} document={productListDocument("All products")} page="products" />;
+  return <PublishedView store={store} frame={frame} basePath={await getStorefrontBasePath(slug)} document={productListDocument("All products")} page="products" />;
 }

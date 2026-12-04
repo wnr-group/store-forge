@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ChevronDown, Search } from "lucide-react";
 import { currencyDigits } from "@/lib/money";
 import { cn } from "@/lib/utils";

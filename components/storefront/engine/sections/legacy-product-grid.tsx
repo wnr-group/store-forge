@@ -1,6 +1,6 @@
 /** The markup stores on the built-in templates have always had. Kept byte-for-byte (see tests/unit/preset-equivalence.test.ts); themed stores use the new design. */
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext } from "../types";
 import { formatMoney } from "@/lib/money";

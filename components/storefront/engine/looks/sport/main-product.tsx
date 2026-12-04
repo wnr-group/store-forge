@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ChevronRight } from "lucide-react";
 import { AddToBag } from "@/components/storefront/cart/add-to-bag";
 import { formatBagPrice } from "@/lib/cart/format";

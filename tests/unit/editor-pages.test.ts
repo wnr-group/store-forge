@@ -117,7 +117,7 @@ describe("generated pages as theme-stored documents", () => {
 describe("the live storefront uses the saved page", () => {
   const store = { name: "Shop", slug: "shop", currency: "INR", products: [], collections: [] } as never;
   const view = (themeDoc: Record<string, unknown>) =>
-    renderToStaticMarkup(createElement(PublishedView, { store, frame: { layout: { theme: themeDoc, groups: {} }, collections: [] } as never, document: defaultPageDocument("products"), page: "products" }));
+    renderToStaticMarkup(createElement(PublishedView, { store, frame: { layout: { theme: themeDoc, groups: {} }, collections: [] } as never, basePath: "", document: defaultPageDocument("products"), page: "products" }));
 
   it("shows the default page until the theme holds an edited one", () => {
     expect(view(theme())).toContain("All products");
@@ -159,6 +159,7 @@ describe("a content page on the live storefront", () => {
       createElement(PublishedView, {
         store,
         frame: { layout: { theme: themeDoc, groups: {} }, collections: [] } as never,
+        basePath: "",
         document: defaultPageDocument("content"),
         page: "content",
         adapt: (layout) => withPageContent(layout, page),

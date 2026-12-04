@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { SectionProps } from "..";

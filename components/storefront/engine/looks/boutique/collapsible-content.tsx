@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { renderBlockComponent } from "../../blocks";

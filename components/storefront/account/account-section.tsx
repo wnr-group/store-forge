@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link, useStoreHref } from "@/components/storefront/store-link";
 import { useRouter } from "next/navigation";
 import { changePasswordAction, getProfileAction, loginCustomerAction, registerCustomerAction, updateProfileAction } from "@/app/s/[slug]/account/actions";
 import type { CustomerProfileApi } from "@/lib/api/endpoints/customer-account-api";
@@ -54,6 +54,7 @@ export function AccountSection({ context, sectionId }: SectionProps) {
 /** Sign in or create an account for THIS store. Asked for at checkout only; the bag stays in the browser meanwhile. */
 function AuthView({ storeSlug, mode, next, storeName }: { storeSlug: string; mode: "login" | "register"; next: string; storeName: string }) {
   const router = useRouter();
+  const href = useStoreHref();
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "", confirm: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,8 +85,9 @@ function AuthView({ storeSlug, mode, next, storeName }: { storeSlug: string; mod
       setFormError(r.error);
       return;
     }
-    // Back to where they were going (checkout, with the bag still in this browser), or their account.
-    router.replace(next);
+    // Back to where they were going (checkout, with the bag still in this browser), or their account. `next` is store-relative
+    // (validated by safeNext on the server); the store's base path is added only here.
+    router.replace(href(next));
     router.refresh();
   }
 

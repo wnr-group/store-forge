@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import type { SectionProps } from "..";
 import { WRAP } from "./ui";
 import { cn } from "@/lib/utils";

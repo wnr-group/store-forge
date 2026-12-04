@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link, useStoreHref } from "@/components/storefront/store-link";
 import { useRouter } from "next/navigation";
 import { checkoutAccountAction } from "@/app/s/[slug]/account/actions";
 import { checkpointCartAction } from "@/app/s/[slug]/cart/actions";
@@ -78,6 +78,7 @@ const issuesOf = (details: unknown): CheckoutIssue[] => {
 export function CheckoutPageSection({ context, sectionId }: SectionProps) {
   const cart = useOptionalCart();
   const router = useRouter();
+  const href = useStoreHref();
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
 
@@ -142,7 +143,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
     let live = true;
     void checkoutAccountAction({ storeSlug }).then((r) => {
       if (!live || !r.ok || !r.data) return;
-      if (!r.data.signedIn) return router.replace("/account/login?next=/checkout");
+      if (!r.data.signedIn) return router.replace(href("/account/login?next=/checkout"));
       const { profile, addresses } = r.data;
       setSavedAddresses(addresses);
       const home = addresses.find((a) => a.isDefault) ?? null;
@@ -157,7 +158,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
     return () => {
       live = false;
     };
-  }, [isPreview, storeSlug, router]);
+  }, [isPreview, storeSlug, router, href]);
 
   // Once there is an email, keep a copy of the bag with the store, so it can be recovered if the shopper leaves. This never blocks or
   // slows the checkout: it runs a moment after typing stops, and a failure is ignored.
@@ -348,7 +349,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
       setSubmitting(false);
       if (result.code === "UNAUTHENTICATED") {
         // Placing an order needs an account and the session is gone. The bag is kept in this browser, so just sign in again.
-        router.push("/account/login?next=/checkout");
+        router.push(href("/account/login?next=/checkout"));
         return;
       }
       if (isDiscountRefusal(result.details)) {
@@ -374,7 +375,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
     cart.clear();
     // The next bag is a new one.
     clearCartKey(storeSlug, browserStorage());
-    const go = (flag?: string) => router.push(`/orders/${order.orderNumber}${flag ? `?${flag}` : ""}`);
+    const go = (flag?: string) => router.push(href(`/orders/${order.orderNumber}${flag ? `?${flag}` : ""}`));
     if (order.paymentMethod === "cod" || !token) return go("placed=1");
     const outcome = await payWithRazorpay({ storeSlug, orderNumber: order.orderNumber, token }, context.store.name);
     go(outcome.status === "paid" ? "placed=1" : `pay=${outcome.status}`);

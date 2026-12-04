@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { customDomainFromHost, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
+import { customDomainFromHost, HOST_ROUTED_HEADER, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
 import { resolveCustomDomain, resolveStoreHost, type ResolvedStoreHost } from "@/lib/tenant/resolve-host";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -13,6 +13,19 @@ const hostnameOf = (url: string | undefined) => {
     return null;
   }
 };
+
+/**
+ * Serves a store's own address (a store host or a custom domain) from the storefront under /s/{slug}. The rewritten request
+ * carries HOST_ROUTED_HEADER, so the storefront writes its links at the root of the address. The request headers are passed on
+ * explicitly: a plain rewrite forwards the browser's original headers, including copies the proxy deleted above.
+ */
+function rewriteToStorefront(request: NextRequest, slug: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = `/s/${slug}${url.pathname === "/" ? "" : url.pathname}`;
+  const headers = new Headers(request.headers);
+  headers.set(HOST_ROUTED_HEADER, "1");
+  return NextResponse.rewrite(url, { request: { headers } });
+}
 
 const unavailable = () => new NextResponse("Service temporarily unavailable. Please try again shortly.", { status: 503, headers: { "retry-after": "10" } });
 
@@ -36,9 +49,7 @@ async function serveCustomDomain(request: NextRequest, domain: string, root: str
     const generated = storefrontUrl(store.slug, root, store.publicId);
     if (generated) return NextResponse.redirect(new URL(`${pathname}${search}`, generated), 308);
   }
-  const url = request.nextUrl.clone();
-  url.pathname = `/s/${store.slug}${pathname === "/" ? "" : pathname}`;
-  return NextResponse.rewrite(url);
+  return rewriteToStorefront(request, store.slug);
 }
 
 export async function proxy(request: NextRequest) {
@@ -53,8 +64,9 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(clean, 303);
   }
 
-  // Never trust a client-supplied store header: only the Host header may set it (below).
+  // Never trust a client-supplied store or routing header: only the Host header may set them (below).
   request.headers.delete(STORE_HEADER);
+  request.headers.delete(HOST_ROUTED_HEADER);
 
   const label = storeSlugFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN);
   if (!label) {
@@ -72,9 +84,7 @@ export async function proxy(request: NextRequest) {
     }
     if (!store) {
       // Unknown host: render the storefront's own "not found" (also for /login and /dashboard, which belong to real stores only).
-      const url = request.nextUrl.clone();
-      url.pathname = `/s/${label}${url.pathname === "/" ? "" : url.pathname}`;
-      return NextResponse.rewrite(url);
+      return rewriteToStorefront(request, label);
     }
     // Optional: the store asked for its generated address to send visitors to its primary custom domain (the API only reports a domain that is verified AND live,
     // so this never points at a domain that is not serving). Reads only; the dashboard and sign-in stay here, and the probe path is left alone.
@@ -87,9 +97,7 @@ export async function proxy(request: NextRequest) {
       request.headers.set(STORE_HEADER, store.slug);
       return updateSession(request);
     }
-    const url = request.nextUrl.clone();
-    url.pathname = `/s/${store.slug}${url.pathname === "/" ? "" : url.pathname}`;
-    return NextResponse.rewrite(url);
+    return rewriteToStorefront(request, store.slug);
   }
   return updateSession(request);
 }

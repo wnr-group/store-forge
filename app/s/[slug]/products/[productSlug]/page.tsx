@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { TrackViewItem } from "@/components/storefront/tracking/track-view-item";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { getPublishedProductPage } from "@/services/storefront.service";
@@ -23,7 +24,7 @@ export default async function ProductPage({ params }: Params) {
   if (!page) notFound();
   return (
     <>
-      <PublishedView store={page.store} frame={page} document={page.layout.template.document as unknown as TemplateDocument} resource={page.resource} />
+      <PublishedView store={page.store} frame={page} basePath={await getStorefrontBasePath(slug)} document={page.layout.template.document as unknown as TemplateDocument} resource={page.resource} />
       <TrackViewItem slug={String(page.resource.slug)} name={String(page.resource.name)} priceMinor={Number(page.resource.price_minor)} currency={page.store.currency} />
     </>
   );

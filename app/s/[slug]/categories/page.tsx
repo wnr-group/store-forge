@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ContentPageView, contentPageMetadata } from "@/components/storefront/content-page";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { CATEGORY_LABELS } from "@/components/storefront/engine/sections/category-browser";
 import { categoriesDocument } from "@/lib/storefront/documents";
 import { getCategoryIndexPage } from "@/services/storefront.service";
@@ -29,5 +30,5 @@ export default async function CategoriesPage({ params }: Params) {
   if (slug !== slug.toLowerCase()) notFound();
   const page = await getCategoryIndexPage(slug);
   if (!page) return <ContentPageView slug={slug} pageSlug={PAGE_SLUG} />;
-  return <PublishedView store={page.store} frame={page.frame} document={categoriesDocument()} resource={page.resource} />;
+  return <PublishedView store={page.store} frame={page.frame} basePath={await getStorefrontBasePath(slug)} document={categoriesDocument()} resource={page.resource} />;
 }

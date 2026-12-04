@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { categoryDocument } from "@/lib/storefront/documents";
 import { getCategoryPage } from "@/services/storefront.service";
 
@@ -25,5 +26,5 @@ export default async function CategoryPage({ params }: Params) {
   if (!page) notFound();
   // A category with subcategories and no products of its own leads on to them; any other category lists its products (or says it has none).
   const showProducts = page.resource.products.length > 0 || page.resource.children.length === 0;
-  return <PublishedView store={page.store} frame={page.frame} document={categoryDocument(showProducts)} resource={page.resource} />;
+  return <PublishedView store={page.store} frame={page.frame} basePath={await getStorefrontBasePath(slug)} document={categoryDocument(showProducts)} resource={page.resource} />;
 }

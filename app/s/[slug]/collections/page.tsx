@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { getPublicCollectionsApi } from "@/lib/api/endpoints/public-api";
 import { collectionsDocument } from "@/lib/storefront/documents";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
@@ -22,5 +23,5 @@ export default async function CollectionsPage({ params }: Params) {
   const frame = (await getPublishedFrame(slug)) ?? { layout: { theme: null, groups: {} }, collections: [] };
   // Collections come straight from the API so the page also works before a design is published.
   const collections = await getPublicCollectionsApi(slug).catch(() => frame.collections);
-  return <PublishedView store={store} frame={{ ...frame, collections }} document={collectionsDocument()} page="collections" />;
+  return <PublishedView store={store} frame={{ ...frame, collections }} basePath={await getStorefrontBasePath(slug)} document={collectionsDocument()} page="collections" />;
 }
