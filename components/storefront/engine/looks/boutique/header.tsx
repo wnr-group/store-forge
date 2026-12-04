@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { StoreLink as Link } from "@/components/storefront/store-link";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { SearchButton, SearchField } from "@/components/storefront/search-overlay";
 import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
@@ -44,7 +45,6 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
-  const searchHref = context.basePath ? `${context.basePath}/search` : "/search";
   const menu = blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], context, blockId));
   const iconBtn = cn("inline-flex size-11 items-center justify-center rounded-full text-foreground/80 transition-colors duration-200 hover:bg-muted hover:text-foreground", FOCUS);
 
@@ -70,9 +70,10 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
         )}
 
         <div className="flex translate-y-[5px] items-center gap-1 justify-self-end md:gap-0">
-          <Link href={searchHref} aria-label="Search the store" className={iconBtn}>
+          <SearchField className="mr-2 hidden w-56 xl:block 2xl:w-64" />
+          <SearchButton className={cn(iconBtn, "xl:hidden")}>
             <Search className="size-[19px]" strokeWidth={1.4} aria-hidden />
-          </Link>
+          </SearchButton>
           <AccountMenu storeSlug={store.slug} className={iconBtn} />
           {wishlist ? (
             <Link href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "relative")}>

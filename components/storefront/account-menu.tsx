@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link, useStoreHref } from "@/components/storefront/store-link";
 import { useRouter } from "next/navigation";
 import { ChevronRight, CircleUserRound, LogIn, LogOut, MapPin, Package, UserRound, UserPlus } from "lucide-react";
 import { getProfileAction, logoutCustomerAction } from "@/app/s/[slug]/account/actions";
@@ -25,6 +25,7 @@ const ITEM = "group flex items-center gap-3 rounded-sm px-3 py-2.5 text-[14px] t
  */
 export function AccountMenu({ storeSlug, className }: { storeSlug: string; className?: string }) {
   const router = useRouter();
+  const href = useStoreHref();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<"idle" | "loading" | "ready">("idle");
   const [who, setWho] = useState<Who>(null);
@@ -59,7 +60,7 @@ export function AccountMenu({ storeSlug, className }: { storeSlug: string; class
     setWho(null);
     setState("idle");
     await logoutCustomerAction({ storeSlug });
-    router.push("/");
+    router.push(href("/"));
     router.refresh();
   }
 
