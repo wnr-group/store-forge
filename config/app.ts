@@ -2,6 +2,8 @@ export const APP_NAME = "Kanova Store";
 
 /** Cookie holding the *preferred* tenant id. It is a hint only - never proof of access. */
 export const ACTIVE_TENANT_COOKIE = "sf_active_tenant";
+/** The store the dashboard works on when there are no store addresses (a single-host deployment). Only a preference: the API checks it. */
+export const ACTIVE_STORE_COOKIE = "sf_active_store";
 
 /** UI preference cookie: "1" when the desktop sidebar is collapsed. */
 export const SIDEBAR_COOKIE = "sf_sidebar";

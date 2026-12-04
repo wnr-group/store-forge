@@ -5,7 +5,7 @@ import { ROUTES } from "@/config/app";
 import { run } from "@/lib/actions/run";
 import { AppError } from "@/lib/errors";
 import { invalidateStorefront } from "@/lib/storefront/cache";
-import { requireActiveTenant } from "@/lib/tenant/context";
+import { requireActiveTenant, setActiveStoreCookie } from "@/lib/tenant/context";
 import { storeDashboardUrl } from "@/lib/tenant/open-store";
 import { storeSlugSchema } from "@/lib/validations/company";
 import { parseInput } from "@/lib/validations/parse";
@@ -85,13 +85,21 @@ export async function checkSlugAction(slug: unknown) {
   return run(async () => ({ available: await isSlugAvailable(parseInput(storeSlugSchema, slug)) }));
 }
 
-/** The address of a store's own dashboard (with a one-time sign-in code), which is how the dashboard switches to another store. */
+/**
+ * The address of a store's own dashboard (with a one-time sign-in code), which is how the dashboard switches to another store. Without store
+ * addresses (a single-host deployment) the store is selected on the same address instead (`switched`), through a cookie the API re-verifies.
+ */
 export async function openStoreDashboardAction(storeId: unknown) {
   return run(async () => {
     const id = parseInput(storeIdSchema, storeId);
     const [tenant, store] = await Promise.all([requireActiveTenant("dashboard:view"), getStoreById(id)]);
     if (store.status === "archived") throw new AppError("CONFLICT", "This store is archived. Restore it to open its dashboard.");
-    return { url: await storeDashboardUrl({ slug: store.slug, publicId: tenant.tenant.publicId }) };
+    const url = await storeDashboardUrl({ slug: store.slug, publicId: tenant.tenant.publicId });
+    if (url) return { url, switched: false };
+    // No store addresses on this deployment: stay on this address and make this the store the dashboard works on.
+    await setActiveStoreCookie(store.id);
+    refresh();
+    return { url: null, switched: true };
   });
 }
 
