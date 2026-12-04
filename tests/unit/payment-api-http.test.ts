@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 /** The payments API client against a local HTTP server standing in for the StoreForge API. Only `cookies()` is replaced. */
 
 const jar = new Map<string, string>();
+vi.mock("@/lib/tenant/active-store", () => ({ activeStoreIdFor: () => "22222222-2222-4222-8222-222222222222", setActiveStore: () => {} }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({ getAll: () => [...jar].map(([name, value]) => ({ name, value })) }),
 }));
