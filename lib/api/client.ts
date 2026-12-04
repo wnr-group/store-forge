@@ -5,6 +5,7 @@ import { AppError, type AppErrorCode } from "@/lib/errors";
 import { logEvent } from "@/lib/observability/log";
 import { activeStoreIdFor, setActiveStore } from "@/lib/tenant/active-store";
 import { getRequestStoreSlug } from "@/lib/tenant/request";
+import { ACTIVE_STORE_COOKIE } from "@/config/app";
 import { apiBaseUrl } from "./config";
 
 /**
@@ -142,8 +143,39 @@ async function primaryStoreId(organizationId: string | undefined): Promise<strin
   }
 }
 
+/**
+ * On a single-host deployment the owner can choose which store the dashboard works on (a cookie, see lib/tenant/context.ts). A server action
+ * does not see what the page render remembered, so without this it would save into the primary store while the page shows the chosen one.
+ * The cookie is only a preference: it is used only after the API confirms the store is in the caller's organization, else the primary store is used.
+ */
+const chosenStores = new Map<string, { ok: boolean; expires: number }>();
+
+async function chosenStoreId(organizationId: string | undefined): Promise<string | null> {
+  if (!organizationId) return null;
+  let id: string | undefined;
+  try {
+    id = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
+  } catch {
+    return null;
+  }
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const key = `${organizationId}:${id}`;
+  const hit = chosenStores.get(key);
+  if (hit && hit.expires > Date.now()) return hit.ok ? id : null;
+  let ok = false;
+  try {
+    const { data } = await apiRequest<{ status?: string }>(`/stores/${id}`, { organizationId });
+    ok = data.status !== "archived";
+  } catch {
+    ok = false;
+  }
+  chosenStores.set(key, { ok, expires: Date.now() + HOST_STORE_TTL_MS });
+  if (ok) setActiveStore(organizationId, id);
+  return ok ? id : null;
+}
+
 /** Tenant-wide lookups that must not themselves look for a store. */
-const isStoreLookup = (path: string) => path.startsWith("/stores/by-slug/") || path.startsWith("/organizations");
+const isStoreLookup = (path: string, method?: string) => path.startsWith("/stores/by-slug/") || path.startsWith("/organizations") || ((!method || method === "GET") && /^\/stores\/[0-9a-f-]{36}$/i.test(path));
 
 /** One request. Throws `AppError` for any failure; 5xx and network errors become the generic message and are logged. */
 export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}): Promise<ApiResult<T>> {
@@ -157,10 +189,10 @@ export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}):
   if (call.organizationId) headers["X-Organization-Id"] = call.organizationId;
   // A dashboard opened on a store's own host works on that store (see lib/tenant/active-store.ts); the API checks it against the organization.
   // Server actions do not share the page render's request scope, so the store the workspace load remembered can be missing there: find it again from the host.
-  const lookup = !call.anonymous && !isStoreLookup(path);
+  const lookup = !call.anonymous && !isStoreLookup(path, call.method);
   const storeId =
     activeStoreIdFor(call.organizationId) ??
-    (lookup ? ((await storeIdFromHost(call.organizationId)) ?? ((await getRequestStoreSlug()) ? null : await primaryStoreId(call.organizationId))) : null);
+    (lookup ? ((await storeIdFromHost(call.organizationId)) ?? ((await getRequestStoreSlug()) ? null : ((await chosenStoreId(call.organizationId)) ?? (await primaryStoreId(call.organizationId))))) : null);
   if (storeId) headers["X-Store-Id"] = storeId;
   if (call.json !== undefined) headers["Content-Type"] = "application/json";
 
