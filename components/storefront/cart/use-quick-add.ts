@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { quickAddAction } from "@/app/s/[slug]/cart/actions";
+import { useStoreHref } from "@/components/storefront/store-link";
 import type { CardProduct } from "../engine/ui";
 import { useOptionalCart } from "./cart-provider";
 
@@ -18,6 +19,8 @@ export const PREVIEW_OPEN_EVENT = "sf-preview-open";
 export function useQuickAdd(product: CardProduct, href: string | null) {
   const cart = useOptionalCart();
   const router = useRouter();
+  // Some cards pass an href that already carries the store's base path, others a root path; neither is prefixed twice.
+  const storeHref = useStoreHref();
   const [busy, setBusy] = useState(false);
 
   const addFromCard = () => {
@@ -43,7 +46,7 @@ export function useQuickAdd(product: CardProduct, href: string | null) {
       if (result.status === "ok") cart.add(result.item, { openDrawer: false });
       else if (result.status === "options") {
         if (cart.preview) window.dispatchEvent(new CustomEvent(PREVIEW_OPEN_EVENT, { detail: { href: href ?? `/products/${product.slug}` } }));
-        else if (href) router.push(href);
+        else if (href) router.push(storeHref(href));
       } else if (result.status === "unavailable") cart.notify(`${product.name} is sold out`);
       else if (cart.preview) addFromCard();
       else if (result.status === "gone") cart.notify(`${product.name} is no longer available`);

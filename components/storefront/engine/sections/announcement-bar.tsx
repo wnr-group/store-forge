@@ -1,5 +1,5 @@
 import React from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext } from "../types";
 import { renderBlockComponent } from "../blocks";

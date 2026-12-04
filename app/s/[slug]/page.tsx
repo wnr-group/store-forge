@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { TemplateView } from "@/components/storefront/templates";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { resolveTemplateKey, resolveTemplateSettings, savedFromPublic } from "@/lib/templates/resolve";
@@ -26,7 +27,7 @@ export default async function StorefrontPage({ params }: Params) {
   // A published design from the Theme Store wins; without one the store keeps its built-in template.
   const design = await getPublishedDesign(slug);
   if (design) {
-    return <PublishedView store={store} frame={design} document={design.layout.template.document as unknown as TemplateDocument} />;
+    return <PublishedView store={store} frame={design} basePath={await getStorefrontBasePath(slug)} document={design.layout.template.document as unknown as TemplateDocument} />;
   }
 
   const settings = resolveTemplateSettings(store, savedFromPublic(store.template));

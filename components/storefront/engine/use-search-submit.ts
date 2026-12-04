@@ -2,6 +2,7 @@
 
 import { useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useStoreHref } from "@/components/storefront/store-link";
 
 /** The address a search goes to: `/search?q=term`, plus `&cat=<collection slug>` when a category is chosen. */
 export function searchUrl(action: string, term: string, cat?: string | null): string {
@@ -19,11 +20,13 @@ export function searchUrl(action: string, term: string, cat?: string | null): st
  */
 export function useSearchSubmit(action: string) {
   const router = useRouter();
+  const storeHref = useStoreHref();
   const [pending, start] = useTransition();
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    const url = searchUrl(action, String(data.get("q") ?? ""), String(data.get("cat") ?? ""));
+    // `action` normally carries the store's base path already; it is never prefixed twice.
+    const url = storeHref(searchUrl(action, String(data.get("q") ?? ""), String(data.get("cat") ?? "")));
     start(() => router.push(url));
   };
   return { onSubmit, pending };

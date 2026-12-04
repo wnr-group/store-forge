@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { cn } from "@/lib/utils";
 import { SHELL } from "./shell";
 import type { SectionProps } from "..";

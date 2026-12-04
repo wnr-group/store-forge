@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { StoreLink as Link, useStorePathname } from "@/components/storefront/store-link";
 import { ChevronRight, Heart, Home, LayoutGrid, Menu, ShoppingCart, Sparkles, X } from "lucide-react";
 import { AccountLink } from "@/components/storefront/account-link";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
@@ -40,7 +39,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
   const cta = items.find((i) => i.isButton);
   const collections = context.collections ?? [];
 
-  const pathname = usePathname() ?? "/";
+  const pathname = useStorePathname(); // store-relative: no /s/{slug} prefix on the shared address
   const cart = useOptionalCart();
   const wishlist = useOptionalWishlist();
   const [open, setOpen] = useState(false);

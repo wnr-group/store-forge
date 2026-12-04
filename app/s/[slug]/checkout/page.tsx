@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
+import { withStoreBase } from "@/lib/storefront/paths";
 import { readCustomerToken } from "@/lib/customer/session";
 import { checkoutDocument } from "@/lib/storefront/documents";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
@@ -18,7 +20,9 @@ export default async function CheckoutPage({ params }: Params) {
   if (!store) notFound();
   // Browsing, the bag and product pages are open to everyone; checkout is where an account is asked for. The bag lives in this
   // browser, so it is still there when the shopper comes back from signing in.
-  if (!(await readCustomerToken(slug))) redirect("/account/login?next=/checkout");
+  // `next` stays store-relative; only the redirect itself carries the store's base path.
+  const basePath = await getStorefrontBasePath(slug);
+  if (!(await readCustomerToken(slug))) redirect(withStoreBase("/account/login?next=/checkout", basePath));
   const frame = (await getPublishedFrame(slug)) ?? { layout: { theme: null, groups: {} }, collections: [] };
-  return <PublishedView store={store} frame={frame} document={checkoutDocument()} />;
+  return <PublishedView store={store} frame={frame} basePath={basePath} document={checkoutDocument()} />;
 }

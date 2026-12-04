@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { resolveCollection } from "@/lib/storefront/featured";
 import { cn } from "@/lib/utils";
 import { readCardParts } from "@/lib/templates/card-parts";

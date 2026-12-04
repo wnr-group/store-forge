@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { pageDocument } from "@/lib/storefront/documents";
 import { defaultPageDocument, PAGE_LABELS, storedPageDocument, withPageContent, type PageKey } from "@/lib/storefront/pages";
 import { getPublicContentPage, getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
@@ -36,8 +37,8 @@ export async function ContentPageView({ slug, pageSlug }: { slug: string; pageSl
   if (!data) {
     const designed = await designedPage(slug, pageSlug);
     if (!designed) notFound();
-    return <PublishedView store={store} frame={designed.frame} document={defaultPageDocument(designed.key)} page={designed.key} />;
+    return <PublishedView store={store} frame={designed.frame} basePath={await getStorefrontBasePath(slug)} document={defaultPageDocument(designed.key)} page={designed.key} />;
   }
   const frame = await getPublishedFrame(slug);
-  return <PublishedView store={store} frame={frame} document={pageDocument(data.page.title, data.page.body)} page="content" adapt={(layout) => withPageContent(layout, data.page)} />;
+  return <PublishedView store={store} frame={frame} basePath={await getStorefrontBasePath(slug)} document={pageDocument(data.page.title, data.page.body)} page="content" adapt={(layout) => withPageContent(layout, data.page)} />;
 }

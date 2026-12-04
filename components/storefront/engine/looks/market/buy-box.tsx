@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart, ShoppingCart, Store } from "lucide-react";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
+import { useStoreHref } from "@/components/storefront/store-link";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { formatBagPrice } from "@/lib/cart/format";
 import { resolveVariant } from "@/lib/templates/variant-selection";
@@ -20,6 +21,7 @@ export function MarketBuyBox({ product, selectedOptions, currency, storeName }: 
   const cart = useOptionalCart();
   const wishlist = useOptionalWishlist();
   const router = useRouter();
+  const storeHref = useStoreHref();
   const [quantity, setQuantity] = useState(1);
 
   const variants = product.variants ?? [];
@@ -49,7 +51,7 @@ export function MarketBuyBox({ product, selectedOptions, currency, storeName }: 
   const buyNow = () => {
     if (blocked || !cart) return;
     cart.add(line(), { openDrawer: false });
-    router.push("/cart");
+    router.push(storeHref("/cart"));
   };
   const toggleSaved = () => {
     if (!wishlist) return;

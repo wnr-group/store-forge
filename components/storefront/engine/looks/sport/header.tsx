@@ -2,8 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { StoreLink as Link, useStorePathname } from "@/components/storefront/store-link";
 import { ArrowRight, Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { AccountLink } from "@/components/storefront/account-link";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
@@ -42,7 +41,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
   const links = items.filter((i) => !i.isButton);
   const cta = items.find((i) => i.isButton);
 
-  const pathname = usePathname() ?? "/";
+  const pathname = useStorePathname(); // store-relative: no /s/{slug} prefix on the shared address
   const cart = useOptionalCart();
   const wishlist = useOptionalWishlist();
   const [mega, setMega] = useState(false);

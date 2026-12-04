@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";

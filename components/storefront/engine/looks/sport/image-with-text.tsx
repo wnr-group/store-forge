@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ArrowRight, RefreshCw, ShieldCheck, Star, Truck } from "lucide-react";
 import type { ComponentNode } from "@/lib/templates/document";
 import { cn } from "@/lib/utils";

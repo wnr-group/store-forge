@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { formatBagPrice } from "@/lib/cart/format";
 import { currencyDigits } from "@/lib/money";
 import { inBand, priceBands, type PriceBand } from "@/lib/storefront/price-bands";

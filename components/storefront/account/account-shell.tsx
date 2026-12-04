@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback } from "react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { StoreLink as Link, useStoreHref, useStorePathname } from "@/components/storefront/store-link";
+import { useRouter } from "next/navigation";
 import { logoutCustomerAction } from "@/app/s/[slug]/account/actions";
 import { cn } from "@/lib/utils";
 import { MUTED, PageTitle, SHELL } from "../checkout/checkout-ui";
@@ -23,26 +23,28 @@ const NAV = [
  */
 export function useSignInRedirect() {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useStorePathname();
+  const href = useStoreHref();
   return useCallback(
     (r: ActionResult<unknown>) => {
       if (r.ok || r.code !== "UNAUTHENTICATED") return false;
-      // `pathname` is the page's own path (on a store address it has no store prefix); only known account paths are accepted on return.
-      router.replace(`/account/login?next=${encodeURIComponent(pathname)}`);
+      // `pathname` is the page's store-relative path (no /s/{slug} prefix in either mode); only known account paths are accepted on return.
+      router.replace(href(`/account/login?next=${encodeURIComponent(pathname)}`));
       return true;
     },
-    [router, pathname],
+    [router, pathname, href],
   );
 }
 
 /** The signed-in area: title, the small account menu, and sign out. */
 export function AccountFrame({ storeSlug, title, crumbs, children }: { storeSlug: string; title: string; crumbs: { label: string; href?: string }[]; children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useStorePathname();
+  const href = useStoreHref();
 
   async function signOut() {
     await logoutCustomerAction({ storeSlug });
-    router.push("/");
+    router.push(href("/"));
     router.refresh();
   }
 

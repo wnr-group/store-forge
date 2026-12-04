@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { cancelAccountOrderAction, getAccountOrderAction, listOrdersAction } from "@/app/s/[slug]/account/actions";
 import type { AccountOrderApi, AccountOrderSummaryApi } from "@/lib/api/endpoints/customer-account-api";
 import { formatBagPrice } from "@/lib/cart/format";

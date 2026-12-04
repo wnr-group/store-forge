@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
+import { withStoreBase } from "@/lib/storefront/paths";
 import { readCustomerToken, safeNext } from "@/lib/customer/session";
 import { accountDocument } from "@/lib/storefront/documents";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
@@ -20,13 +22,15 @@ export async function renderAccountPage(
   if (!store) notFound();
 
   const signedIn = !!(await readCustomerToken(slug));
+  // `next` stays a store-relative path (safeNext only accepts those); the store's base path is added only when navigating.
   const next = safeNext(options.next);
+  const basePath = await getStorefrontBasePath(slug);
   if (view === "login" || view === "register") {
-    if (signedIn) redirect(next);
+    if (signedIn) redirect(withStoreBase(next, basePath));
   } else if (!signedIn) {
-    redirect(`/account/login?next=${encodeURIComponent(options.path)}`);
+    redirect(withStoreBase(`/account/login?next=${encodeURIComponent(options.path)}`, basePath));
   }
 
   const frame = (await getPublishedFrame(slug)) ?? { layout: { theme: null, groups: {} }, collections: [] };
-  return <PublishedView store={store} frame={frame} document={accountDocument()} resource={{ view, next, orderNumber: options.orderNumber }} />;
+  return <PublishedView store={store} frame={frame} basePath={basePath} document={accountDocument()} resource={{ view, next, orderNumber: options.orderNumber }} />;
 }

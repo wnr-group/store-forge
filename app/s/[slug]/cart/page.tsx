@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
+import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { cartDocument } from "@/lib/storefront/documents";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
 
@@ -16,5 +17,5 @@ export default async function CartPage({ params }: Params) {
   const store = await getPublicStorefront(slug);
   if (!store) notFound();
   const frame = (await getPublishedFrame(slug)) ?? { layout: { theme: null, groups: {} }, collections: [] };
-  return <PublishedView store={store} frame={frame} document={cartDocument()} page="cart" />;
+  return <PublishedView store={store} frame={frame} basePath={await getStorefrontBasePath(slug)} document={cartDocument()} page="cart" />;
 }

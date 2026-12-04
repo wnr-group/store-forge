@@ -24,6 +24,14 @@ export const isDomainName = (v: string | null | undefined): v is string => !!v &
  */
 export const STORE_HEADER = "x-sf-store";
 
+/**
+ * Request header the proxy sets ("1") when it rewrote a store's own address (a store host or a verified custom domain) to the
+ * storefront under /s/{slug}: the store then lives at the root of the address, so its links carry no /s/{slug} prefix. Absent on
+ * the platform's shared /s/{slug} address. Like STORE_HEADER it is deleted from every incoming request first, so a browser
+ * cannot set it.
+ */
+export const HOST_ROUTED_HEADER = "x-sf-host-routed";
+
 export const isPublicId = (v: string | null | undefined): v is string => !!v && PUBLIC_ID.test(v);
 
 export const isStoreLabel = (v: string | null | undefined): v is string => !!v && LABEL.test(v) && !v.includes("--");

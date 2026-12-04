@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { StoreLink as Link } from "@/components/storefront/store-link";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
 import { AccountLink } from "@/components/storefront/account-link";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";

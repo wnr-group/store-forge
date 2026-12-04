@@ -1,5 +1,6 @@
 import React from "react";
 import { parseRichtext, type BlockNode, type InlineNode, type ListItemNode } from "@/lib/templates/engine/richtext";
+import { useStoreHref } from "@/components/storefront/store-link";
 
 function renderInlineNode(node: InlineNode, key: number | string): React.ReactNode {
   switch (node.type) {
@@ -19,18 +20,27 @@ function renderInlineNode(node: InlineNode, key: number | string): React.ReactNo
       );
     case "link":
       return (
-        <a
-          key={key}
-          href={node.href}
-          className="underline hover:text-primary transition-colors"
-          rel="noopener noreferrer"
-        >
+        <RichTextLink key={key} href={node.href}>
           {node.children.map((child, i) => renderInlineNode(child, i))}
-        </a>
+        </RichTextLink>
       );
     default:
       return null;
   }
+}
+
+/**
+ * A link written in rich text. The saved href (already checked by safeUrl when parsed) is written for the current address at
+ * render time: a root path ("/collections/x") gets the store's base path on the shared address; external URLs, mailto: and
+ * fragments are left alone. The saved content itself is never changed.
+ */
+function RichTextLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const storeHref = useStoreHref();
+  return (
+    <a href={storeHref(href)} className="underline hover:text-primary transition-colors" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
 }
 
 function renderListItem(item: ListItemNode, key: number | string): React.ReactNode {

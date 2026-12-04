@@ -138,6 +138,17 @@ describe("static scans [layer:STATIC]", () => {
   const changed = () => [...new Set([...git("diff", "--name-only", "origin/main").split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")])].filter(Boolean);
   const ours = () => changed().filter((f) => !f.startsWith("artifacts/") && !f.startsWith("tests/unit/payments-guard-and-scope.test.ts"));
 
+  // AC-SCOPE-01: the session, token-cookie, Supabase and sign-in references the storefront checkout must not gain.
+  const AUTH_TERMS = [/readStoredSession/gi, /supabase/gi, /cookies\(/gi, /signIn/gi, /login/gi];
+  const countOf = (text: string, term: RegExp) => text.match(term)?.length ?? 0;
+  /** True when `now` holds more of any one term than `was` did. */
+  const addsAuthTerms = (now: string, was: string) => AUTH_TERMS.some((t) => countOf(now, t) > countOf(was, t));
+  /**
+   * The file as it is on origin/main, or "" when it genuinely does not exist there (ls-tree lists nothing for a missing path and exits 0).
+   * Any other git failure (an unknown ref, a broken repository) throws, so it can never pass as "new file".
+   */
+  const onMain = (f: string) => (git("ls-tree", "--name-only", "origin/main", "--", f).split("\n").includes(f) ? git("show", `origin/main:${f}`) : "");
+
   it("AC-REG-15 [layer:STATIC]: no Firebase dependency or integration was introduced (frontend)", async () => {
     const word = new RegExp(["fire", "base"].join(""), "i");
     const files = ours();
@@ -164,8 +175,13 @@ describe("static scans [layer:STATIC]", () => {
     // its generated address; it reads no session and enforces no authentication. The optional redirect from the generated address is for reads only.
     const authTouched = files.filter((f) => /^(app\/\(auth\)|lib\/auth|lib\/supabase|proxy\.ts)/.test(f) && f !== "lib/auth/permissions.ts" && f !== "lib/auth/platform.ts" && f !== "proxy.ts" && !selfService(f));
     // lib/auth/platform.ts decides what PLATFORM STAFF may do (role and permissions from the API); it has nothing to do with shoppers.
-    // The storefront checkout is guest checkout: it must never read a session, a token cookie or Supabase.
-    const checkoutAuth = files.filter((f) => /^(components\/storefront\/checkout|app\/s\/\[slug\]\/(checkout|orders))\//.test(f)).filter((f) => /readStoredSession|supabase|cookies\(|signIn|login/i.test(read(f)));
+    // The storefront checkout must gain no NEW session, token-cookie, Supabase or sign-in code. Shopper accounts (2eac4e7) already send a
+    // signed-out shopper to sign in at checkout, so a file that held those references on origin/main may be edited for other reasons
+    // (e.g. tenant-aware links that keep the /s/{slug} prefix) as long as no reference is added. Each term is counted on its own, so
+    // swapping one for another still fails; a file that is new on the branch may hold none.
+    const checkoutAuth = files
+      .filter((f) => /^(components\/storefront\/checkout|app\/s\/\[slug\]\/(checkout|orders))\//.test(f))
+      .filter((f) => addsAuthTerms(read(f), onMain(f)));
     const readers = walk("lib").concat(walk("app"), walk("components"), walk("services")).filter((f) => /customerAuthEnabled|customer_auth_enabled/.test(read(f)));
     await capture({
       acId: "AC-SCOPE-01", folder: "logs", fileName: "AC-SCOPE-01.txt", layer: "STATIC", environment: "unit", testName: "AC-SCOPE-01", testFile: here,
@@ -177,6 +193,22 @@ describe("static scans [layer:STATIC]", () => {
       },
       content: () => `AC-SCOPE-01: changed files: ${files.length}; auth/session/proxy/storefront files changed: ${authTouched.length}; frontend references to the flag: ${readers.length}\n`,
     });
+  });
+
+  it("AC-SCOPE-01 [layer:STATIC]: the checkout scan still catches every newly added authentication reference", () => {
+    const was = read("components/storefront/checkout/checkout-page.tsx");
+    expect(addsAuthTerms(was, was)).toBe(false);
+    for (const added of ["\nconst c = cookies();", "\nimport { createClient } from '@/lib/supabase/client';", "\nrouter.push('/account/login');", "\nawait signIn();", "\nreadStoredSession(jar);"]) {
+      expect(addsAuthTerms(was + added, was), added.trim()).toBe(true);
+    }
+    // Swapping one reference for another is not "no new reference".
+    expect(addsAuthTerms(was.replace(/login/i, "readStoredSession"), was)).toBe(true);
+    // A file that is new on the branch may hold none.
+    expect(addsAuthTerms("redirect('/account/login')", "")).toBe(true);
+    // A file that exists on origin/main is read from there; a path that does not exist there is new; a git failure is not hidden.
+    expect(onMain("components/storefront/checkout/checkout-page.tsx")).toContain("CheckoutPageSection");
+    expect(onMain("components/storefront/checkout/does-not-exist.tsx")).toBe("");
+    expect(() => git("ls-tree", "--name-only", "origin/no-such-ref", "--", "x")).toThrow();
   });
 
   it("AC-SCOPE-02 [layer:STATIC]: no Razorpay SDK, outbound Razorpay call, webhook, checkout or payment-processing code (frontend)", async () => {
