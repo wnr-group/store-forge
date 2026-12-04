@@ -121,6 +121,30 @@ async function storeIdFromHost(organizationId: string | undefined): Promise<stri
   }
 }
 
+/**
+ * Off a store host (the main domain or a single-host deployment such as *.vercel.app) nothing names a store, and a server action does not share the
+ * page render's request scope, so the store the workspace load remembered is gone. Fall back to the organization's primary store, as the dashboard does.
+ */
+const primaryStores = new Map<string, { id: string; expires: number }>();
+
+async function primaryStoreId(organizationId: string | undefined): Promise<string | null> {
+  if (!organizationId) return null;
+  const hit = primaryStores.get(organizationId);
+  if (hit && hit.expires > Date.now()) return hit.id;
+  try {
+    const { data } = await apiRequest<{ store?: { id: string } | null }>("/organizations/current", { organizationId });
+    if (!data.store) return null;
+    primaryStores.set(organizationId, { id: data.store.id, expires: Date.now() + HOST_STORE_TTL_MS });
+    setActiveStore(organizationId, data.store.id);
+    return data.store.id;
+  } catch {
+    return null;
+  }
+}
+
+/** Tenant-wide lookups that must not themselves look for a store. */
+const isStoreLookup = (path: string) => path.startsWith("/stores/by-slug/") || path.startsWith("/organizations");
+
 /** One request. Throws `AppError` for any failure; 5xx and network errors become the generic message and are logged. */
 export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}): Promise<ApiResult<T>> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -133,7 +157,10 @@ export async function apiRequest<T = unknown>(path: string, call: ApiCall = {}):
   if (call.organizationId) headers["X-Organization-Id"] = call.organizationId;
   // A dashboard opened on a store's own host works on that store (see lib/tenant/active-store.ts); the API checks it against the organization.
   // Server actions do not share the page render's request scope, so the store the workspace load remembered can be missing there: find it again from the host.
-  const storeId = activeStoreIdFor(call.organizationId) ?? (call.anonymous || path.startsWith("/stores/by-slug/") ? null : await storeIdFromHost(call.organizationId));
+  const lookup = !call.anonymous && !isStoreLookup(path);
+  const storeId =
+    activeStoreIdFor(call.organizationId) ??
+    (lookup ? ((await storeIdFromHost(call.organizationId)) ?? ((await getRequestStoreSlug()) ? null : await primaryStoreId(call.organizationId))) : null);
   if (storeId) headers["X-Store-Id"] = storeId;
   if (call.json !== undefined) headers["Content-Type"] = "application/json";
 
