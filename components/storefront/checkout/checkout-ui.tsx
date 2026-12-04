@@ -27,7 +27,7 @@ export const SECONDARY_BUTTON = BUTTON + " border border-border bg-white text-fo
 const PAGE_STYLES: Record<string, Record<string, string>> = {
   boutique: {
     "--pg-radius": "0.875rem", "--pg-field-h": "2.875rem", "--pg-panel-radius": "1.5rem", "--pg-panel-shadow": "0 30px 70px -45px rgb(0 0 0 / 0.35)",
-    "--pg-btn-radius": "9999px", "--pg-btn-h": "3.75rem", "--pg-btn-size": "14px", "--pg-btn-weight": "500", "--pg-btn-case": "uppercase", "--pg-btn-track": "0.14em",
+    "--pg-btn-radius": "9999px", "--pg-btn-h": "3.125rem", "--pg-btn-size": "14px", "--pg-btn-weight": "500", "--pg-btn-case": "uppercase", "--pg-btn-track": "0.14em",
     "--pg-label-case": "none", "--pg-label-track": "0em",
     "--pg-title-size": "2.5rem", "--pg-title-size-md": "3.5rem", "--pg-title-border": "0px", "--pg-title-pb": "0.5rem", "--pg-title-pb-md": "0.5rem",
   },

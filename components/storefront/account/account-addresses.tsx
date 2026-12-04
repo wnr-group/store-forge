@@ -102,7 +102,7 @@ export function AccountAddresses({ storeSlug }: { storeSlug: string }) {
       {list.length > 0 ? (
         <ul className="grid gap-4 md:grid-cols-2">
           {list.map((a) => (
-            <li key={a.id} className="grid content-between gap-4 border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,none)] p-5 text-[16px]">
+            <li key={a.id} className="grid content-between gap-4 border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,none)] p-6 text-[16px]">
               <div className="grid gap-1">
                 <p className="flex items-center gap-3">
                   <span className="font-medium">{a.label || a.fullName}</span>
@@ -135,7 +135,7 @@ export function AccountAddresses({ storeSlug }: { storeSlug: string }) {
 
       {draft ? (
         <form onSubmit={save} noValidate className="grid max-w-2xl gap-5 border border-border bg-white rounded-[var(--pg-panel-radius,0px)] shadow-[var(--pg-panel-shadow,none)] p-6">
-          <h2 className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.2em)]", MUTED)}>{draft.id ? "Edit address" : "New address"}</h2>
+          <h2 className="text-[1.4rem] leading-none" style={{ fontFamily: "var(--sf-font-heading)" }}>{draft.id ? "Edit address" : "New address"}</h2>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Label (optional)" htmlFor="ad-label" error={errors.label}>
               <input id="ad-label" className={INPUT} placeholder="Home, Work…" value={draft.label} onChange={(e) => set({ label: e.target.value })} />
