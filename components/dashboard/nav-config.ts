@@ -1,7 +1,6 @@
 import { BarChart3, Boxes, Megaphone, ShoppingBasket, TicketPercent, Building2, CreditCard, Landmark, ShoppingCart, Truck, FolderTree, KeyRound, LayoutDashboard, Layers, Menu, Package, Palette, PenTool, Plug, ScrollText, Settings, ShieldCheck, Store, UserCog, Users, Activity, Gauge, Receipt, SlidersHorizontal, Tags, type LucideIcon } from "lucide-react";
 import { ROUTES } from "@/config/app";
 import { can, type Actor, type Permission } from "@/lib/auth/permissions";
-export { hiddenFeatureHrefs } from "@/lib/billing/features";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; group?: string };
 

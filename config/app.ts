@@ -1,5 +1,8 @@
 export const APP_NAME = "Kanova Store";
 
+/** The plan a new customer starts on without paying. It is a plan like any other (Platform Admins can edit it); this is only its code. */
+export const FREE_PLAN_CODE = "free";
+
 /** Cookie holding the *preferred* tenant id. It is a hint only - never proof of access. */
 export const ACTIVE_TENANT_COOKIE = "sf_active_tenant";
 /** The store the dashboard works on when there are no store addresses (a single-host deployment). Only a preference: the API checks it. */
