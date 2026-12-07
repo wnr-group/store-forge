@@ -5,8 +5,12 @@ import type {
   ThemeConfiguration,
   ThemePreset,
   CurrentTheme,
+  PendingRestore,
   PreviewBundle,
   PublishResult,
+  ReleasePreview,
+  RestoreResult,
+  ThemeRelease,
   TemplateDetail,
   TemplateSummary,
   TemplateVersion,
@@ -52,6 +56,19 @@ export const listVersionsApi = async (organizationId: string, id: string) =>
 
 export const rollbackApi = async (organizationId: string, id: string, versionId: string) =>
   (await apiRequest<PublishResult>(`/store/templates/${id}/rollback`, { method: "POST", json: { versionId }, organizationId })).data;
+
+/** Theme version history: `/store/theme/releases`. Every publish of the theme is a numbered, immutable version of the whole theme. */
+export const listReleasesApi = async (organizationId: string) =>
+  (await apiRequest<ThemeRelease[]>("/store/theme/releases", { organizationId })).data;
+
+export const previewReleaseApi = async (organizationId: string, id: string) =>
+  (await apiRequest<ReleasePreview>(`/store/theme/releases/${id}/preview`, { organizationId })).data;
+
+export const pendingRestoreApi = async (organizationId: string) =>
+  (await apiRequest<PendingRestore | null>("/store/theme/releases/pending", { organizationId })).data;
+
+export const restoreReleaseApi = async (organizationId: string, id: string, body: { confirmReplaceDrafts?: boolean; expectedRevisions?: Record<string, number> }) =>
+  (await apiRequest<RestoreResult>(`/store/theme/releases/${id}/restore`, { method: "POST", json: body, organizationId })).data;
 
 /** Theme presets: `/themes/:themeId/presets` and `/store/theme/apply-preset`. */
 export const listPresetsApi = async (organizationId: string, themeId: string) =>

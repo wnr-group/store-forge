@@ -19,7 +19,9 @@ import { UserMenu } from "@/components/dashboard/user-menu";
 import { ROUTES, SIDEBAR_COOKIE } from "@/config/app";
 import { canViewDashboard, ROLE_LABELS } from "@/lib/auth/permissions";
 import { PlanNotice } from "@/components/billing/plan-notice";
-import { hiddenFeatureHrefs, hiddenNavHrefs } from "@/components/dashboard/nav-config";
+import { hiddenNavHrefs } from "@/components/dashboard/nav-config";
+import { UpgradeProvider } from "@/components/billing/upgrade-provider";
+import { featureAccess, lockedNavItems, type FeatureKey } from "@/lib/billing/features";
 import { getMyEntitlements } from "@/services/billing.service";
 import { listSwitchableStores } from "@/services/stores.service";
 import { AppError } from "@/lib/errors";
@@ -60,13 +62,17 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "1";
   // One source for the sidebar and the Ctrl+K palette, so they always list the same sections.
   const navKey = active.role === "owner" ? "owner" : "merchant";
-  // What the plan includes decides the menu and the notices. If it cannot be read nothing plan-gated is shown (fail closed); the API enforces the plan regardless.
+  // What the plan includes decides which menu entries carry a lock and the notices. If it cannot be read, plan-gated entries read as locked (fail closed); the API enforces the plan regardless.
   const plan = await getMyEntitlements().catch(() => null);
-  const hiddenNav = [...hiddenNavHrefs(active), ...hiddenFeatureHrefs(plan)];
+  // Entries this member may not open at all are hidden; entries the PLAN does not give stay visible with a lock and explain themselves when clicked.
+  const hiddenNav = hiddenNavHrefs(active);
+  const locks = lockedNavItems(plan, hiddenNav);
+  const featureLabels = Object.fromEntries((plan?.features ?? []).map((f) => [f.key, f.label])) as Partial<Record<FeatureKey, string>>;
 
   return (
     <MerchantScope>
       <SkipLink />
+      <UpgradeProvider locks={locks} labels={featureLabels} isOwner={active.role === "owner"} isFree={plan?.isFree ?? false}>
       <AppShell
         navKey={navKey}
         hiddenNav={hiddenNav}
@@ -102,7 +108,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <CommandSearch navKey={navKey} hidden={hiddenNav} />
               <ThemeToggle />
               <Suspense fallback={<NotificationsFallback />}>
-                <Notifications />
+                <Notifications enabled={featureAccess(plan, "catalog_management") === "enabled"} />
               </Suspense>
             </div>
           </div>
@@ -116,6 +122,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           children
         )}
       </AppShell>
+      </UpgradeProvider>
     </MerchantScope>
   );
 }

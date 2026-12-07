@@ -7,6 +7,7 @@ import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import type { RenderContext, RenderMode, TemplateRendererProps } from "./types";
 import { StorefrontContext } from "./context";
 import { renderSectionComponent } from "./sections";
+import { usePlatformName } from "@/components/shared/platform-name";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { resolveBinding } from "@/lib/templates/engine/bindings";
 import { themeToStyle } from "@/lib/templates/engine/theme-style";
@@ -108,6 +109,7 @@ function resolveDocumentWithBindings(
  * Single renderer imported by both public storefront pages and the authenticated preview.
  */
 export function TemplateRenderer({ document, context, mode = "public" }: TemplateRendererProps) {
+  const platformName = usePlatformName();
   const activeMode: RenderMode = mode ?? context.mode ?? "public";
   const enrichedContext: RenderContext = { ...context, mode: activeMode };
 
@@ -233,7 +235,7 @@ export function TemplateRenderer({ document, context, mode = "public" }: Templat
           </div>
         ) : (
           <footer className="border-t py-6 text-center text-sm text-muted-foreground">
-            {store.name} · Powered by StoreForge
+            {`${store.name} · Powered by ${platformName}`}
           </footer>
         )}
         {cartChrome ? <CartChrome theme={enrichedContext.theme} /> : null}

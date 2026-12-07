@@ -9,6 +9,7 @@ import type { RenderContext } from "../types";
 import { renderBlockComponent } from "../blocks";
 import { CONTAINER, resolveImage } from "../ui";
 import { cn } from "@/lib/utils";
+import { LogoLockup, imageLogoStyle, readLogo } from "../logo";
 import { isEditorialTheme, isGroceryTheme, isHomeTheme } from "@/lib/templates/engine/theme-style";
 
 interface HeaderSectionProps {
@@ -42,6 +43,7 @@ export function HeaderSection({ node, context, sectionId }: HeaderSectionProps) 
 
   const custom = resolveImage(node.settings?.logoImage).url;
   const logoSrc = custom ?? resolveImage(store.logo_path).url;
+  const logo = readLogo(node.settings, store.name);
   const searchHref = context.basePath ? `${context.basePath}/search` : "/search";
   const menu = blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], context, blockId));
 
@@ -56,8 +58,10 @@ export function HeaderSection({ node, context, sectionId }: HeaderSectionProps) 
       <header className={cn(sticky ? "sticky top-0 z-40 bg-background/95 backdrop-blur-md" : "bg-background", showSeparator && "border-b border-foreground/10")} {...sfProps}>
         <div className={cn(CONTAINER, "flex items-center gap-6 lg:gap-12", "h-14 lg:h-16")}>
           <Link href="/" aria-label={store.name} className={cn("flex min-w-0 shrink-0 items-center", focus)}>
-            {logoSrc ? (
-              <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className={cn("object-contain object-left ", "h-7 lg:h-8")} style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+            {logo.type !== "image" ? (
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="object-contain object-left h-7 lg:h-8" textClassName="text-xl font-light uppercase tracking-[0.3em] text-foreground sm:text-2xl" textStyle={{ fontFamily: "var(--sf-font-heading, serif)" }} />
+          ) : logoSrc ? (
+              <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className={cn("object-contain object-left ", "h-7 lg:h-8")} style={imageLogoStyle(logo, logoWidth)} />
             ) : (
               <span className="truncate text-xl font-light uppercase tracking-[0.3em] text-foreground sm:text-2xl" style={{ fontFamily: "var(--sf-font-heading, serif)" }}>
                 {store.name}
@@ -110,8 +114,10 @@ export function HeaderSection({ node, context, sectionId }: HeaderSectionProps) 
       <header className={cn(sticky ? "sticky top-0 z-40" : "relative", "bg-background", showSeparator && "border-b border-border")} {...sfProps}>
         <div className={cn(CONTAINER, "flex items-center gap-3 py-2.5 lg:gap-8 lg:py-3.5")}>
           <Link href="/" aria-label={store.name} className={cn("flex min-w-0 shrink-0 items-center gap-2.5 rounded-lg", focus)}>
-            {logoSrc ? (
-              <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left lg:h-10" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+            {logo.type !== "image" ? (
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain object-left lg:h-10" textClassName="text-lg font-extrabold tracking-tight text-foreground lg:text-xl" textStyle={{ fontFamily: "var(--sf-font-heading, inherit)" }} />
+          ) : logoSrc ? (
+              <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left lg:h-10" style={imageLogoStyle(logo, logoWidth)} />
             ) : (
               <>
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm lg:size-10"><Leaf className="size-5" aria-hidden /></span>
@@ -191,8 +197,10 @@ export function HeaderSection({ node, context, sectionId }: HeaderSectionProps) 
           </div>
 
           <Link href="/" aria-label={store.name} className={cn("flex min-w-0 items-center justify-center gap-3 rounded-md", focus)}>
-            {logoSrc ? (
-              <Image src={logoSrc} alt={store.name} width={logoWidth} height={44} className="h-8 object-contain lg:h-10" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+            {logo.type !== "image" ? (
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain lg:h-10" textClassName="text-lg font-semibold tracking-[0.04em] text-foreground lg:text-2xl" textStyle={{ fontFamily: "var(--sf-font-heading, inherit)" }} />
+          ) : logoSrc ? (
+              <Image src={logoSrc} alt={store.name} width={logoWidth} height={44} className="h-8 object-contain lg:h-10" style={imageLogoStyle(logo, logoWidth)} />
             ) : (
               <>
                 <span aria-hidden className="hidden size-9 shrink-0 items-center justify-center rounded-full border border-accent/60 text-accent sm:flex lg:size-10"><Armchair className="size-[18px] lg:size-5" strokeWidth={1.5} /></span>
@@ -227,14 +235,16 @@ export function HeaderSection({ node, context, sectionId }: HeaderSectionProps) 
     <header className={cn(sticky ? "sticky top-0 z-40 bg-background/90 backdrop-blur-md" : "bg-background", showSeparator && "border-b border-border")} {...sfProps}>
       <div className={cn(CONTAINER, "flex h-16 items-center gap-4 lg:h-20 lg:gap-8")}>
         <Link href="/" className="flex min-w-0 items-center gap-3">
-          {logoSrc ? (
-            <Image src={logoSrc} alt="" width={logoWidth} height={40} className="h-8 max-w-[9rem] rounded-sm object-contain sm:h-9 sm:max-w-none" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+          {logo.type !== "image" ? (
+          <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 max-w-[9rem] rounded-sm object-contain sm:h-9 sm:max-w-none" textClassName="text-base font-semibold tracking-tight text-foreground sm:text-lg" />
+          ) : logoSrc ? (
+            <Image src={logoSrc} alt="" width={logoWidth} height={40} className="h-8 max-w-[9rem] rounded-sm object-contain sm:h-9 sm:max-w-none" style={imageLogoStyle(logo, logoWidth)} />
           ) : (
             <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius,0.375rem)] bg-primary text-primary-foreground">
               <Store className="size-4.5" aria-hidden />
             </span>
           )}
-          <span className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">{store.name}</span>
+          {logo.type !== "image" ? null : <span className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">{store.name}</span>}
         </Link>
 
         {blockOrder.length > 0 ? (

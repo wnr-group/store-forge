@@ -8,14 +8,21 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROUTES } from "@/config/app";
 import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
-import { canViewOrders } from "@/lib/auth/permissions";
+import { GettingStarted } from "@/components/dashboard/getting-started";
+import { LiveStoreCard } from "@/components/dashboard/live-store-card";
+import { hasStoreFeatures } from "@/lib/billing/features";
+import { getMyEntitlements } from "@/services/billing.service";
+import { canManageStore, canViewOrders } from "@/lib/auth/permissions";
+import { lookOf } from "@/lib/templates/engine/theme-style";
 import { requireWorkspace } from "@/lib/tenant/context";
 import { getAnalytics } from "@/services/analytics.service";
+import { getPublishedDesign } from "@/services/storefront.service";
+import { getPreviewStoreData, getReleases, listTemplates } from "@/services/theme.service";
 
 export const metadata: Metadata = { title: "Overview" };
 
 export default async function DashboardPage() {
-  const { active, store } = await requireWorkspace();
+  const { user, active, store } = await requireWorkspace();
   if (!store) {
     return (
       <Card>
@@ -26,10 +33,30 @@ export default async function DashboardPage() {
       </Card>
     );
   }
+  const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
+  // The same answer the menu uses (one request-wide lookup). A plan that does not run a store yet, the Free plan or a lapsed subscription,
+  // gets the getting-started overview: nothing here would have anything to show, and the analytics calls would only be refused.
+  const plan = await getMyEntitlements().catch(() => null);
+  if (!hasStoreFeatures(plan)) {
+    const fullName = (user.user_metadata?.full_name as string | undefined)?.trim() ?? "";
+    return (
+      <GettingStarted
+        firstName={fullName.split(/\s+/)[0] ?? ""}
+        storeName={store.name}
+        host={storefrontUrl(store.slug, root, active.tenant.publicId) ? storefrontHost(store.slug, root, active.tenant.publicId) : null}
+        plan={plan}
+        isOwner={active.role === "owner"}
+      />
+    );
+  }
   const showAnalytics = canViewOrders(active);
   const data = showAnalytics ? await getAnalytics(30) : null;
-  const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const storeUrl = storefrontUrl(store.slug, root, active.tenant.publicId);
+  // What is live (the published design, never the draft). A failure here only hides the details; it never breaks the overview.
+  const [templates, design, previewData, releases] = await Promise.all([listTemplates().catch(() => null), getPublishedDesign(store.slug).catch(() => null), getPreviewStoreData().catch(() => null), getReleases().catch(() => null)]);
+  // The version of the whole theme that is live (the newest). An API without version history falls back to the home page's own version.
+  const liveRelease = releases?.find((r) => r.isLive) ?? null;
+  const published = design ? { versionNumber: liveRelease?.releaseNumber ?? design.layout.template.version_number, look: lookOf(design.layout.theme), scope: liveRelease ? ("theme" as const) : ("home" as const) } : null;
 
   return (
     <>
@@ -58,6 +85,7 @@ export default async function DashboardPage() {
           </>
         }
       />
+      <LiveStoreCard host={storefrontHost(store.slug, root, active.tenant.publicId)} url={storeUrl} templates={templates} published={published} canManage={canManageStore(active)} design={design ? { document: design.layout.template.document, theme: design.layout.theme, groups: design.layout.groups ?? {} } : null} data={previewData} />
       {data ? <AnalyticsView data={data} currency={store.currency} timezone={store.timezone} /> : null}
     </>
   );

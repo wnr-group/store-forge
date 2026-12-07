@@ -56,7 +56,7 @@ describe("TemplateRenderer Core Behaviors [AC-REN-001] [AC-REN-014] [AC-REN-015]
     const html = render(doc, { store: sampleStore }, "public");
     expect(html).toContain("Flash sale!");
     expect(html).toContain("Apex Goods");
-    expect(html).toContain("Powered by StoreForge");
+    expect(html).toContain("Powered by Kanova Store");
   });
 
   it("skips unknown component types in public mode and shows warnings in preview mode [AC-REN-014]", () => {

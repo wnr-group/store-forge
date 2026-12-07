@@ -10,7 +10,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ROUTES } from "@/config/app";
 import { isPlatformAdmin } from "@/lib/auth/platform";
 import { requireUser } from "@/lib/auth/session";
-import { effectiveInterval } from "@/components/landing/pricing-utils";
+import { effectiveInterval, priceView } from "@/components/landing/pricing-utils";
 import { planChoiceFrom } from "@/lib/onboarding/path";
 import { getActiveTenant } from "@/lib/tenant/context";
 import { getSignupStatus } from "@/services/onboarding.service";
@@ -81,6 +81,29 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
           lastFailure={status.state === "payment_required" ? status.lastFailure : null}
           prefill={{ name: user.user_metadata.full_name ?? "", email: user.email ?? "" }}
         />
+      </AuthShell>
+    );
+  }
+
+  // Nobody has chosen a plan: start on the Free plan, with just a store name to type. A paid plan is one click away, and upgrading later is
+  // done from the dashboard, so nobody is sent to a pricing page before they have seen their dashboard.
+  if (step !== "plans" && !(plan && !picked) && status.state === "none" && plans.some((p) => priceView(p, "monthly").free)) {
+    return (
+      <AuthShell
+        eyebrow="WELCOME"
+        headline="Let's set up your store."
+        title="Name your store"
+        description="Start free: no payment needed. Explore your dashboard first, and upgrade to a paid plan whenever you are ready to sell."
+        footer={
+          <>
+            <Link href={`${ROUTES.onboarding}?step=plans`} className="block font-semibold text-lp-primary underline-offset-4 hover:underline">
+              Compare plans instead
+            </Link>
+            <SignOutButton className={buttonVariants({ variant: "ghost", size: "sm" })}>Not you? Sign out</SignOutButton>
+          </>
+        }
+      >
+        <StoreStep free />
       </AuthShell>
     );
   }

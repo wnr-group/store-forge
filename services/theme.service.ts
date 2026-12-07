@@ -2,7 +2,6 @@ import "server-only";
 import { listCollectionsApi } from "@/lib/api/endpoints/collection-api";
 import { listProductsApi } from "@/lib/api/endpoints/product-api";
 import { getStoreApi } from "@/lib/api/endpoints/store-api";
-import { listPagesApi } from "@/lib/api/endpoints/pages-api";
 import {
   applyPresetApi,
   applyThemeApi,
@@ -13,7 +12,11 @@ import {
   listPresetsApi,
   listTemplatesApi,
   listThemesApi,
+  listReleasesApi,
   listVersionsApi,
+  pendingRestoreApi,
+  previewReleaseApi,
+  restoreReleaseApi,
   publishTemplateApi,
   publishThemeApi,
   rollbackApi,
@@ -92,6 +95,27 @@ export async function rollbackTemplate(id: string, versionId: string) {
   return rollbackApi(tenant.id, id, versionId);
 }
 
+export async function getReleases() {
+  const { tenant } = await requireActiveTenant();
+  return listReleasesApi(tenant.id);
+}
+
+export async function getReleasePreview(id: string) {
+  const { tenant } = await requireActiveTenant();
+  return previewReleaseApi(tenant.id, id);
+}
+
+export async function getPendingRestore() {
+  const { tenant } = await requireActiveTenant();
+  return pendingRestoreApi(tenant.id);
+}
+
+/** Loads an old version into the DRAFT. Nothing goes live: publishing the theme afterwards makes it live as a new version. */
+export async function restoreRelease(id: string, body: { confirmReplaceDrafts?: boolean; expectedRevisions?: Record<string, number> }) {
+  const { tenant } = await requireActiveTenant("store:manage");
+  return restoreReleaseApi(tenant.id, id, body);
+}
+
 /** The merchant's own store, products and collections in the shapes the storefront renderer takes, so the preview shows real data. */
 /** Cap on collections whose products the editor preloads, so a store with many collections cannot make the page fan out. */
 const PRELOADED_COLLECTIONS = 12;
@@ -101,8 +125,6 @@ type PreviewOptions = {
   collectionProducts?: boolean;
   /** Also load the first product as a product page shows it, for the editor's product-page preview. */
   productPage?: boolean;
-  /** Also load the published content pages (About, Contact ...). */
-  contentPages?: boolean;
 };
 
 /**
@@ -149,16 +171,11 @@ export async function getPreviewStoreData(options: PreviewOptions = {}): Promise
     options.productPage && live && products[0] ? getPublicProductApi(store.slug, products[0].slug).then(toProductResource, () => null) : null,
   ]);
 
-  const contentPages = options.contentPages
-    ? await listPagesApi(tenant.id).then((rows) => rows.filter((r) => r.status === "published").map((r) => ({ title: r.title, slug: r.slug, body: r.body })), () => [])
-    : undefined;
-
   return {
     store: { name: store.name, slug: store.slug, description: store.description, logo_path: store.logoPath, currency: store.currency, products },
     collections,
     collectionProducts,
     productPage,
-    contentPages,
   };
 }
 

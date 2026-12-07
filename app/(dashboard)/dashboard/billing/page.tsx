@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { AlertTriangle, Check, Minus } from "lucide-react";
 import { InvoiceBadge, SubscriptionBadge } from "@/components/admin/billing-badges";
 import { UsageBar } from "@/components/admin/usage-bar";
+import { ChoosePlan } from "@/components/billing/choose-plan";
 import { PayInvoiceButton } from "@/components/billing/pay-invoice-button";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
@@ -13,7 +14,16 @@ import { money, shortDate } from "@/lib/admin/format";
 import { canManageBilling } from "@/lib/auth/permissions";
 import { bytesText } from "@/lib/billing/format";
 import { requireWorkspace } from "@/lib/tenant/context";
-import { getMyBilling, getMyEntitlements } from "@/services/billing.service";
+import { getMyBilling, getMyEntitlements, getPlanChangeState } from "@/services/billing.service";
+import { getPublicPlans } from "@/services/public-plans.service";
+
+/** Why a plan cannot be bought here, in words for the Owner. */
+const CANNOT_BUY: Record<string, string> = {
+  canceled: "Your subscription was cancelled by Kanova Store. Contact Kanova Store to restore it.",
+  past_due: "Your subscription is past due. Pay the unpaid invoice below to continue.",
+  paid_plan_active: "You are on a paid plan. To switch to another paid plan, contact Kanova Store.",
+  no_subscription: "This organization has no subscription. Contact Kanova Store to assign a plan.",
+};
 
 export const metadata: Metadata = { title: "Plan & billing" };
 
@@ -21,7 +31,9 @@ export default async function BillingPage() {
   const { active } = await requireWorkspace();
   // Owner-only. The service, the API and the database repeat this check; this is just the friendly redirect.
   if (!canManageBilling(active)) redirect(ROUTES.dashboard);
-  const [billing, plan] = await Promise.all([getMyBilling(), getMyEntitlements(true)]);
+  const [billing, plan, change, publicPlans] = await Promise.all([getMyBilling(), getMyEntitlements(true), getPlanChangeState().catch(() => null), getPublicPlans()]);
+  // Only plans with a price can be bought; the Free plan is where an account starts, not something to purchase.
+  const buyable = publicPlans.filter((p) => p.monthlyPriceMinor > 0 || p.yearlyPriceMinor > 0);
   const unpaid = billing.recentInvoices.filter((i) => i.status === "open");
   const trialEnd = plan.subscriptionStatus === "trialing" ? plan.trialEndsAt : null;
 
@@ -32,7 +44,7 @@ export default async function BillingPage() {
       {!plan.entitled ? (
         <div role="alert" className="mb-5 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-          <span>Your subscription is {plan.subscriptionStatus === "expired" ? "expired" : "not active"}, so paid features are switched off. Pay any unpaid invoice below, or contact Kanova Store.</span>
+          <span>Your subscription is {plan.subscriptionStatus === "expired" ? "expired" : "not active"}, so paid features are switched off. {change?.allowed ? "Choose a plan below to switch them back on, or pay any unpaid invoice." : "Pay any unpaid invoice below, or contact Kanova Store."}</span>
         </div>
       ) : billing.overdue ? (
         <div role="alert" className="mb-5 flex items-start gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
@@ -51,7 +63,7 @@ export default async function BillingPage() {
               <div className="flex justify-between gap-4 py-1.5"><dt className="text-muted-foreground">Renews</dt><dd>{shortDate(billing.renewsAt)}</dd></div>
               <div className="flex justify-between gap-4 py-1.5"><dt className="text-muted-foreground">Unpaid invoices</dt><dd className="tabular-nums">{billing.openInvoices}</dd></div>
             </dl>
-            <p className="text-xs text-muted-foreground">To change your plan, contact Kanova Store. Plans are assigned by Kanova Store, not bought here.</p>
+            <p className="text-xs text-muted-foreground">{change?.allowed ? "Choose a plan below to upgrade. Payment is secured by Razorpay." : (CANNOT_BUY[change?.reason ?? ""] ?? "To change your plan, contact Kanova Store.")}</p>
           </SectionCard>
 
           <SectionCard title="Usage" description="How much of each limit you have used.">
@@ -66,6 +78,14 @@ export default async function BillingPage() {
             </ul>
           </SectionCard>
         </div>
+
+        {change?.allowed ? (
+          <section id="plans" aria-label="Choose a plan" className="scroll-mt-20">
+            <SectionCard title={plan.isFree ? "Upgrade your plan" : "Choose a plan"} description={plan.isFree ? "You are on the Free plan. A paid plan unlocks your catalog, orders and storefront." : "Pick a plan to switch your paid features back on. Nothing you saved was deleted."}>
+              <ChoosePlan plans={buyable} currentPlanCode={plan.planCode} currentIsActive={plan.entitled && !plan.isFree} currentLapsed={!plan.entitled} />
+            </SectionCard>
+          </section>
+        ) : null}
 
         <SectionCard title="Features" description="What your plan includes.">
           <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

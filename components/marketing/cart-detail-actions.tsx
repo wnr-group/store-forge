@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 import { deleteAbandonedCartAction } from "@/app/(dashboard)/dashboard/marketing/abandoned-carts/actions";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -17,11 +18,10 @@ export function CartDetailActions({ id, link, canManage }: { id: string; link: s
 
   const copy = async () => {
     if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
+    if (await copyText(link)) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
-    } catch {
+    } else {
       toast.error("Could not copy. Select the link and copy it yourself.");
     }
   };

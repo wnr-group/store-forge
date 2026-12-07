@@ -4,8 +4,10 @@ import {
   getMyBillingApi,
   getMyEntitlementsApi,
   getMyInvoiceApi,
+  getPlanChangeStateApi,
   listMyInvoicesApi,
   startInvoicePaymentApi,
+  startPlanChangeApi,
   verifyInvoicePaymentApi,
 } from "@/lib/api/endpoints/billing-api";
 import { requireActiveTenant } from "@/lib/tenant/context";
@@ -44,4 +46,16 @@ export async function startInvoicePayment(id: string) {
 export async function verifyInvoicePayment(input: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) {
   const { tenant } = await requireActiveTenant("billing:manage");
   return verifyInvoicePaymentApi(tenant.id, input);
+}
+
+/** May this organization buy a plan from the dashboard (Free, trialing or expired), and why not. Owner only. */
+export async function getPlanChangeState() {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return getPlanChangeStateApi(tenant.id);
+}
+
+/** Issues (or reuses) the open invoice for the chosen plan. Paying it, and the server's check of that payment, is what activates the plan. */
+export async function startPlanChange(input: { planCode: string; interval: "monthly" | "yearly" }) {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return startPlanChangeApi(tenant.id, input);
 }

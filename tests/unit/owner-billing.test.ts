@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { hiddenFeatureHrefs, hiddenNavHrefs, OWNER_NAV_ITEMS, NAV_ITEMS } from "@/components/dashboard/nav-config";
+import { hiddenNavHrefs, OWNER_NAV_ITEMS, NAV_ITEMS } from "@/components/dashboard/nav-config";
 import { ROUTES } from "@/config/app";
 import { can, canManageBilling, type Actor } from "@/lib/auth/permissions";
-import { featureAccess } from "@/lib/billing/features";
+import { featureAccess, lockedNavItems } from "@/lib/billing/features";
 import { bytesText } from "@/lib/billing/format";
 import { invoiceIdSchema, myInvoiceListSchema, verifyPaymentSchema } from "@/lib/validations/billing";
 
@@ -22,14 +22,21 @@ describe("owner billing access", () => {
 });
 
 describe("menu follows the plan", () => {
-  const plan = (on: string[], entitled = true) => ({ entitled, features: ["discount_codes", "marketing_campaigns", "abandoned_cart_recovery", "advanced_reports"].map((key) => ({ key, enabled: on.includes(key) })) });
-  it("hides only the screens whose feature is switched off", () => {
-    expect(hiddenFeatureHrefs(plan(["marketing_campaigns", "abandoned_cart_recovery"])).sort()).toEqual([ROUTES.analytics, ROUTES.discounts].sort());
-    expect(hiddenFeatureHrefs(plan(["discount_codes", "marketing_campaigns", "abandoned_cart_recovery", "advanced_reports"]))).toEqual([]);
+  const FEATURES = ["discount_codes", "marketing_campaigns", "abandoned_cart_recovery", "advanced_reports"];
+  const plan = (on: string[], entitled = true) => ({ entitled, features: FEATURES.map((key) => ({ key, enabled: on.includes(key) })) });
+  /** The marketing and analytics entries, which are the ones these four features decide. */
+  const marketing: string[] = [ROUTES.analytics, ROUTES.discounts, ROUTES.campaigns, ROUTES.abandonedCarts];
+  const lockedMarketing = (p: Parameters<typeof lockedNavItems>[0]) => Object.keys(lockedNavItems(p)).filter((h) => marketing.includes(h)).sort();
+  it("keeps every screen in the menu and marks only the ones whose feature is switched off", () => {
+    expect(lockedMarketing(plan(["marketing_campaigns", "abandoned_cart_recovery"]))).toEqual([ROUTES.analytics, ROUTES.discounts].sort());
+    expect(lockedMarketing(plan(FEATURES))).toEqual([]);
   });
-  it("hides every plan-gated screen when the plan could not be read or is not active", () => {
-    expect(hiddenFeatureHrefs(null)).toHaveLength(4);
-    expect(hiddenFeatureHrefs(plan([], false))).toHaveLength(4);
+  it("marks every plan-gated screen when the plan could not be read or is not active", () => {
+    expect(lockedMarketing(null)).toHaveLength(4);
+    expect(lockedMarketing(plan([], false))).toHaveLength(4);
+    expect(lockedNavItems(null)[ROUTES.discounts]).toEqual({ feature: "discount_codes", access: "unknown" });
+    expect(lockedNavItems(plan([], false))[ROUTES.discounts]).toEqual({ feature: "discount_codes", access: "inactive" });
+    expect(lockedNavItems(plan([]))[ROUTES.discounts]).toEqual({ feature: "discount_codes", access: "missing" });
   });
   it("never reads an unknown plan as allowed", () => {
     expect(featureAccess(null, "discount_codes")).toBe("unknown");

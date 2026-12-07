@@ -14,3 +14,13 @@ export const myInvoiceListSchema = z.object({
   status: z.enum(MY_INVOICE_STATUSES).catch("all").default("all"),
   page: z.coerce.number().int().min(1).max(10_000).catch(1).default(1),
 });
+
+/** The plan an Owner chooses to buy from the dashboard: a code from the public plans and a billing period. The API works the price out. */
+export const planChangeSchema = z.object({
+  planCode: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[a-z0-9][a-z0-9_-]{1,38}[a-z0-9]$/, "Choose a plan"),
+  interval: z.enum(["monthly", "yearly"], { error: "Choose monthly or yearly billing" }),
+});

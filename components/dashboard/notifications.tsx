@@ -6,12 +6,17 @@ import { ROUTES } from "@/config/app";
 import { cn } from "@/lib/utils";
 import { listInventory } from "@/services/inventory.service";
 
+const NONE = { total: 0 };
+
 /**
  * Real alerts only: stock that needs attention. Streams in via <Suspense> so the
- * extra queries never delay the page behind it.
+ * extra queries never delay the page behind it. Stock belongs to the catalogue, so a plan without it has nothing to alert about and the
+ * inventory is not even asked; and an answer that cannot be had (a plan that just lapsed, a hiccup) is "no alerts", never a broken page.
  */
-export async function Notifications() {
-  const [out, low] = await Promise.all([listInventory({ q: "", stock: "out", page: 1 }), listInventory({ q: "", stock: "low", page: 1 })]);
+export async function Notifications({ enabled = true }: { enabled?: boolean }) {
+  const [out, low] = enabled
+    ? await Promise.all([listInventory({ q: "", stock: "out", page: 1 }).catch(() => NONE), listInventory({ q: "", stock: "low", page: 1 }).catch(() => NONE)])
+    : [NONE, NONE];
   const items = [
     ...(out.total ? [{ key: "out", text: `${out.total} item${out.total === 1 ? " is" : "s are"} out of stock`, href: `${ROUTES.inventory}?stock=out` }] : []),
     ...(low.total ? [{ key: "low", text: `${low.total} item${low.total === 1 ? " is" : "s are"} running low`, href: `${ROUTES.inventory}?stock=low` }] : []),

@@ -13,7 +13,10 @@ import {
   getPreview,
   getPreviewCollectionProducts,
   getPreviewProduct,
+  getPendingRestore,
   getPreviewStoreData,
+  getReleasePreview,
+  getReleases,
   getTemplate,
   getThemeDetail,
   getThemes,
@@ -21,6 +24,7 @@ import {
   listTemplates,
   publishTemplate,
   publishTheme,
+  restoreRelease,
   rollbackTemplate,
   saveDraft,
 } from "@/services/theme.service";
@@ -132,6 +136,29 @@ export async function rollbackAction(input: unknown) {
       return result;
     },
     { operation: "template.rollback" },
+  );
+}
+
+// ---- Theme version history -----------------------------------------------------------------------------------------
+
+export const listReleasesAction = async () => run(() => getReleases());
+export const previewReleaseAction = async (id: unknown) => run(() => getReleasePreview(parseInput(idSchema, id)));
+export const pendingRestoreAction = async () => run(() => getPendingRestore());
+
+const restoreSchema = z.object({
+  id: idSchema,
+  confirmReplaceDrafts: z.boolean().optional(),
+  expectedRevisions: z.record(idSchema, z.number().int().min(1)).optional(),
+});
+
+/** Loads an old version into the draft. The live store does not change, so nothing is revalidated or purged. */
+export async function restoreReleaseAction(input: unknown) {
+  return run(
+    async () => {
+      const v = parseInput(restoreSchema, input);
+      return restoreRelease(v.id, { confirmReplaceDrafts: v.confirmReplaceDrafts, expectedRevisions: v.expectedRevisions });
+    },
+    { operation: "theme.release.restore" },
   );
 }
 

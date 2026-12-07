@@ -14,11 +14,15 @@ import {
   listPickerProductsAction,
   listPresentationsAction,
   listPresetsAction,
+  listReleasesAction,
   listTemplatesAction,
   listThemesAction,
+  pendingRestoreAction,
+  previewReleaseAction,
   publishPresentationAction,
   publishThemeAction,
   resetPresentationAction,
+  restoreReleaseAction,
   rollbackAction,
 } from "@/app/(dashboard)/dashboard/templates/actions";
 import type { ActionResult } from "@/types/action";
@@ -50,6 +54,9 @@ export const themeKeys = {
   presets: (themeId: string) => ["themes", "presets", themeId] as const,
   templates: ["themes", "templates"] as const,
   versions: (id: string) => ["themes", "versions", id] as const,
+  releases: ["themes", "releases"] as const,
+  releasePreview: (id: string) => ["themes", "releases", "preview", id] as const,
+  pendingRestore: ["themes", "pending-restore"] as const,
   presentations: ["themes", "presentations"] as const,
   picker: (q: object) => ["themes", "picker", q] as const,
 };
@@ -77,7 +84,8 @@ export const useThemeDetail = (slug: string | null) =>
 
 export const useCurrentTheme = () => useQuery({ queryKey: themeKeys.current, queryFn: async () => unwrap(await getCurrentThemeAction()) });
 
-export const useTemplates = () => useQuery({ queryKey: themeKeys.templates, queryFn: async () => unwrap(await listTemplatesAction()) });
+/** `enabled: false` for a plan without storefront design: the list is part of the editor and the API refuses it there. */
+export const useTemplates = (enabled = true) => useQuery({ queryKey: themeKeys.templates, enabled, queryFn: async () => unwrap(await listTemplatesAction()) });
 
 export const useVersions = (templateId: string | null) =>
   useQuery({ queryKey: themeKeys.versions(templateId ?? ""), enabled: Boolean(templateId), queryFn: async () => unwrap(await getVersionsAction(templateId)) });
@@ -94,6 +102,24 @@ export function usePublishTheme() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (label?: string) => unwrap(await publishThemeAction(label)),
+    onSuccess: () => client.invalidateQueries({ queryKey: themeKeys.all }),
+  });
+}
+
+/** The numbered versions of the whole theme, newest first. */
+export const useReleases = (enabled: boolean) => useQuery({ queryKey: themeKeys.releases, enabled, staleTime: 0, queryFn: async () => unwrap(await listReleasesAction()) });
+
+/** One old version, drawn read-only. Old versions never change, so it is cached for good. */
+export const useReleasePreview = (id: string | null) =>
+  useQuery({ queryKey: themeKeys.releasePreview(id ?? ""), enabled: Boolean(id), staleTime: Infinity, queryFn: async () => unwrap(await previewReleaseAction(id)) });
+
+/** Which version the draft was restored from (null when it is not a restored version). */
+export const usePendingRestore = () => useQuery({ queryKey: themeKeys.pendingRestore, queryFn: async () => unwrap(await pendingRestoreAction()) });
+
+export function useRestoreRelease() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; confirmReplaceDrafts?: boolean; expectedRevisions?: Record<string, number> }) => unwrap(await restoreReleaseAction(v)),
     onSuccess: () => client.invalidateQueries({ queryKey: themeKeys.all }),
   });
 }

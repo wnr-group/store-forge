@@ -9,6 +9,7 @@ import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
+import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
 import { resolveImage } from "../../ui";
 import type { SectionProps } from "..";
 import { SportMotion } from "./motion";
@@ -70,6 +71,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
+  const logo = readLogo(node.settings, store.name);
   const active = (url: string) => (url === "/" ? pathname === "/" : isShopUrl(url) ? pathname.startsWith("/products") : pathname.startsWith(url.replace(/#.*$/, "")));
   const iconBtn = cn("relative inline-flex size-11 items-center justify-center rounded-full text-primary transition-colors duration-200 hover:bg-[var(--surface)]", FOCUS);
   const countPill = "ml-1.5 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-[var(--surface)] px-2 text-[12px] font-semibold text-[var(--secondary-ink,var(--secondary))]";
@@ -90,8 +92,10 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
       <SportMotion />
       <div className={cn(SHELL, "flex h-[60px] items-center gap-3 sm:gap-6 lg:h-[72px] lg:gap-10")}>
         <Link href="/" aria-label={store.name} title={store.name} className={cn("flex shrink-0 items-center", FOCUS)}>
-          {logoSrc ? (
-            <Image src={logoSrc} alt={store.name} width={logoWidth} height={48} className="h-8 object-contain object-left lg:h-10" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+          {logo.type !== "image" ? (
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain object-left lg:h-10" textClassName="text-[1.15rem] font-extrabold uppercase italic leading-none tracking-[-0.02em] text-primary sm:text-[1.5rem] lg:text-[1.75rem]" textStyle={HEADLINE_FONT} />
+          ) : logoSrc ? (
+            <Image src={logoSrc} alt={store.name} width={logoWidth} height={48} className="h-8 object-contain object-left lg:h-10" style={imageLogoStyle(logo, logoWidth)} />
           ) : (
             <span className="text-[1.15rem] font-extrabold uppercase italic leading-none tracking-[-0.02em] text-primary sm:text-[1.5rem] lg:text-[1.75rem]" style={HEADLINE_FONT}>
               {store.name}
