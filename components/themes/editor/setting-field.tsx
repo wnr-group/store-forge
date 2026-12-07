@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoField } from "./video-field";
+import { purposeForSetting } from "@/lib/images/purpose";
 import { imageRawPath } from "@/lib/storage/paths";
 import type { SettingDescriptor } from "@/lib/templates/engine/descriptors";
 import { cn } from "@/lib/utils";
@@ -248,7 +249,7 @@ function ImageField({ descriptor: d, value, disabled, error, onChange }: { descr
       ) : null}
       {usingThemePicture ? <p className="text-xs text-muted-foreground">Using the theme&apos;s picture. Upload yours to replace it.</p> : null}
       <div className={cn(disabled && "pointer-events-none opacity-60")}>
-        <ImageUploader value={items} onChange={update} scope="store" max={1} single disabled={disabled} label={d.label} />
+        <ImageUploader value={items} onChange={update} scope="store" purpose={purposeForSetting(d.id)} max={1} single disabled={disabled} label={d.label} />
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>

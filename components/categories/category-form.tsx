@@ -129,7 +129,7 @@ export function CategoryForm({ initial, rows, onSaved, onCancel, onStateChange }
       </FormField>
       <div className="space-y-1.5">
         <FieldLabel label="Image" optional />
-        <ImageUploader value={image} onChange={setImage} scope="category" ownerId={id} max={1} single disabled={pending} label="Category image" />
+        <ImageUploader value={image} onChange={setImage} scope="category" purpose="category" ownerId={id} max={1} single disabled={pending} label="Category image" />
         <p id="cat-image-msg" role={errors.imagePath ? "alert" : undefined} className={errors.imagePath ? "text-xs text-error" : "text-xs text-muted-foreground"}>
           {errors.imagePath ?? "Shown with the category. JPEG, PNG or WebP, up to 5 MB."}
         </p>

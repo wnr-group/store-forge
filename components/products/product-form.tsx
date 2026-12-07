@@ -293,6 +293,7 @@ export function ProductForm({ mode, currency, categories, initialCategories, col
               value={v.images}
               onChange={(next) => setValue("images", typeof next === "function" ? next(getValues("images")) : next, { shouldDirty: true })}
               scope="product"
+              purpose="product"
               ownerId={productId}
               max={MAX_IMAGES_PER_PRODUCT}
               disabled={disabled}

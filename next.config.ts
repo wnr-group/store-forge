@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
   // the parser still enforces the real 1 MB file limit.
   experimental: { serverActions: { bodySizeLimit: "2mb" } },
   images: {
+    // No `/_next/image` optimizer: images are resized and compressed in the browser before upload, and the loader picks
+    // the stored variant that fits each srcset width (lib/images/loader.ts). Older images are served as they are.
+    loader: "custom",
+    loaderFile: "./lib/images/loader.ts",
     remotePatterns: supabaseHost
       ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/products/**" }]
       : [],

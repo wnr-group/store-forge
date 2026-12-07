@@ -102,7 +102,7 @@ export function StoreSettingsForm({ store, publicId, canEdit, currencyLocked }: 
         </FormField>
         <div>
           <p className="mb-2 text-sm font-medium">Logo</p>
-          <ImageUploader value={logo} onChange={setLogo} scope="store" max={1} single disabled={off} label="Store logo" />
+          <ImageUploader value={logo} onChange={setLogo} scope="store" purpose="logo" max={1} single disabled={off} label="Store logo" />
         </div>
       </SettingsSection>
 

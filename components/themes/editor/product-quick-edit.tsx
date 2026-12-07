@@ -148,7 +148,7 @@ function QuickEditForm({ product, field, canEdit, onCancel, onDone, onStateChang
       ) : null}
       <div className="space-y-1.5">
         <Label className="text-xs font-medium">Main picture</Label>
-        <ImageUploader value={images} onChange={setImages} scope="product" ownerId={product.id} max={1} single disabled={disabled} />
+        <ImageUploader value={images} onChange={setImages} scope="product" purpose="product" ownerId={product.id} max={1} single disabled={disabled} />
         <p className="text-xs text-muted-foreground">Upload a new picture to replace the main one. The product&apos;s other pictures stay.</p>
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
