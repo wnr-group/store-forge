@@ -12,7 +12,11 @@ import {
   listPresetsApi,
   listTemplatesApi,
   listThemesApi,
+  listReleasesApi,
   listVersionsApi,
+  pendingRestoreApi,
+  previewReleaseApi,
+  restoreReleaseApi,
   publishTemplateApi,
   publishThemeApi,
   rollbackApi,
@@ -89,6 +93,27 @@ export async function getVersions(id: string) {
 export async function rollbackTemplate(id: string, versionId: string) {
   const { tenant } = await requireActiveTenant("store:manage");
   return rollbackApi(tenant.id, id, versionId);
+}
+
+export async function getReleases() {
+  const { tenant } = await requireActiveTenant();
+  return listReleasesApi(tenant.id);
+}
+
+export async function getReleasePreview(id: string) {
+  const { tenant } = await requireActiveTenant();
+  return previewReleaseApi(tenant.id, id);
+}
+
+export async function getPendingRestore() {
+  const { tenant } = await requireActiveTenant();
+  return pendingRestoreApi(tenant.id);
+}
+
+/** Loads an old version into the DRAFT. Nothing goes live: publishing the theme afterwards makes it live as a new version. */
+export async function restoreRelease(id: string, body: { confirmReplaceDrafts?: boolean; expectedRevisions?: Record<string, number> }) {
+  const { tenant } = await requireActiveTenant("store:manage");
+  return restoreReleaseApi(tenant.id, id, body);
 }
 
 /** The merchant's own store, products and collections in the shapes the storefront renderer takes, so the preview shows real data. */

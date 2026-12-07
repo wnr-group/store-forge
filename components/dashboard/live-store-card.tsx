@@ -29,7 +29,7 @@ export function LiveStoreCard({
   url: string | null;
   templates: TemplateSummary[] | null;
   /** The published home page: its version and the look it is drawn in. Null when nothing is published (or it could not be read). */
-  published: { versionNumber: number; look: LookId } | null;
+  published: { versionNumber: number; look: LookId; /** What the number counts: the whole theme (version history) or, from an older API, the home page. */ scope: "theme" | "home" } | null;
   canManage: boolean;
   /** The published design drawn in the preview frame, and the store data it is drawn with. */
   design: LivePreviewDesign | null;
@@ -94,7 +94,7 @@ export function LiveStoreCard({
             {published ? (
               <>
                 <span className="font-medium">v{published.versionNumber}</span>
-                <span className="block text-xs text-muted-foreground">Home page</span>
+                <span className="block text-xs text-muted-foreground">{published.scope === "theme" ? "Whole theme" : "Home page"}</span>
               </>
             ) : (
               <span className="text-muted-foreground">-</span>

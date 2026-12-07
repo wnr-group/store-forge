@@ -14,7 +14,7 @@ import { lookOf } from "@/lib/templates/engine/theme-style";
 import { requireWorkspace } from "@/lib/tenant/context";
 import { getAnalytics } from "@/services/analytics.service";
 import { getPublishedDesign } from "@/services/storefront.service";
-import { getPreviewStoreData, listTemplates } from "@/services/theme.service";
+import { getPreviewStoreData, getReleases, listTemplates } from "@/services/theme.service";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -35,8 +35,10 @@ export default async function DashboardPage() {
   const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const storeUrl = storefrontUrl(store.slug, root, active.tenant.publicId);
   // What is live (the published design, never the draft). A failure here only hides the details; it never breaks the overview.
-  const [templates, design, previewData] = await Promise.all([listTemplates().catch(() => null), getPublishedDesign(store.slug).catch(() => null), getPreviewStoreData().catch(() => null)]);
-  const published = design ? { versionNumber: design.layout.template.version_number, look: lookOf(design.layout.theme) } : null;
+  const [templates, design, previewData, releases] = await Promise.all([listTemplates().catch(() => null), getPublishedDesign(store.slug).catch(() => null), getPreviewStoreData().catch(() => null), getReleases().catch(() => null)]);
+  // The version of the whole theme that is live (the newest). An API without version history falls back to the home page's own version.
+  const liveRelease = releases?.find((r) => r.isLive) ?? null;
+  const published = design ? { versionNumber: liveRelease?.releaseNumber ?? design.layout.template.version_number, look: lookOf(design.layout.theme), scope: liveRelease ? ("theme" as const) : ("home" as const) } : null;
 
   return (
     <>
