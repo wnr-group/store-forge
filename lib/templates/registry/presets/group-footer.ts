@@ -9,7 +9,6 @@ export const groupFooterPreset: TemplateDocument = {
       settings: {
         backgroundColor: "#f8fafc",
         textColor: "#0f172a",
-        copyrightText: "",
         showPaymentIcons: false,
         showSocial: true,
       },

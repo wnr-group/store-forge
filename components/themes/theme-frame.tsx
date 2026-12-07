@@ -209,6 +209,11 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     if (!section) return;
     const block = target.closest<HTMLElement>("[data-sf-block]");
     const texts: string[] = [];
+    // Platform branding (the footer's "Powered by") is not a setting: a click on it selects the section but points at no text.
+    if (target.closest("[data-sf-locked]")) {
+      onSelect({ sectionId: section.dataset.sfSection!, blockId: block?.dataset.sfBlock, texts });
+      return;
+    }
     for (let el: HTMLElement | null = target.closest<HTMLElement>(TEXT_TAGS); el && texts.length < 4 && section.contains(el); el = el.parentElement?.closest<HTMLElement>(TEXT_TAGS) ?? null) {
       const t = el.textContent?.trim();
       if (t) texts.push(t.slice(0, 600));
@@ -221,7 +226,7 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
   /** Double-click on text: edit it right there. Enter keeps it, Escape puts the old words back. */
   const handleDoubleClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
-    if (!onEditText || target.closest("[data-sf-inline-editing]")) return;
+    if (!onEditText || target.closest("[data-sf-inline-editing], [data-sf-locked]")) return;
     const node = textNodeUnderPointer(event, target);
     const element = node?.parentElement;
     const section = element?.closest<HTMLElement>("[data-sf-section]");

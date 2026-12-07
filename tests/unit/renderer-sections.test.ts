@@ -354,7 +354,7 @@ describe("Storefront Component Catalogue — Section Renderers", () => {
       sections: {
         foot: {
           type: "footer",
-          settings: { copyrightText: "Custom Copyright 2026 Velvet & Vine" },
+          settings: {},
           blocks: {
             col: {
               type: "link-column",
@@ -381,7 +381,7 @@ describe("Storefront Component Catalogue — Section Renderers", () => {
     expect(html).toContain("Help &amp; FAQ");
     expect(html).toContain("Contact Us");
     expect(html).toContain("Instagram");
-    expect(html).toContain("Custom Copyright 2026 Velvet &amp; Vine");
+    expect(html).toContain("Powered by Kanova Store");
   });
 
   it("Related products come only from shared active collection or category [AC-REN-010]", () => {

@@ -5,6 +5,7 @@ import { renderBlockComponent } from "../blocks";
 
 import { CONTAINER } from "../ui";
 import { cn } from "@/lib/utils";
+import { usePlatformName } from "@/components/shared/platform-name";
 interface FooterSectionProps {
   node: ComponentNode;
   context: RenderContext;
@@ -13,9 +14,9 @@ interface FooterSectionProps {
 
 export function FooterSection({ node, context, sectionId }: FooterSectionProps) {
   const store = context.store;
+  const platformName = usePlatformName();
   const backgroundColor = (node.settings?.backgroundColor as string) ?? "#f8fafc";
   const textColor = (node.settings?.textColor as string) ?? "#0f172a";
-  const copyrightText = (node.settings?.copyrightText as string) ?? "";
 
   const blocks = node.blocks ?? {};
   const blockOrder = node.block_order ?? Object.keys(blocks);
@@ -27,7 +28,7 @@ export function FooterSection({ node, context, sectionId }: FooterSectionProps) 
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
 
-  const defaultCopyright = `${store.name} · Powered by StoreForge`;
+  // "Powered by" is platform branding: it is always shown and the merchant cannot change or remove it.
 
   return (
     <footer
@@ -48,7 +49,8 @@ export function FooterSection({ node, context, sectionId }: FooterSectionProps) 
         ) : null}
 
         <div className="pt-6 text-center text-xs opacity-70 sm:text-sm">
-          {copyrightText || defaultCopyright}
+          <span>{store.name}</span>{" "}
+          <span data-sf-locked="">{`· Powered by ${platformName}`}</span>
         </div>
       </div>
     </footer>
