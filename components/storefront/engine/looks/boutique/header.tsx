@@ -9,6 +9,7 @@ import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { cn } from "@/lib/utils";
+import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
 import { renderBlockComponent } from "../../blocks";
 import { resolveImage } from "../../ui";
 import { SHELL } from "./shell";
@@ -45,6 +46,7 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
+  const logo = readLogo(node.settings, store.name);
   const menu = blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], context, blockId));
   const iconBtn = cn("inline-flex size-11 items-center justify-center rounded-full text-foreground/80 transition-colors duration-200 hover:bg-muted hover:text-foreground", FOCUS);
 
@@ -52,8 +54,10 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
     <header className={cn("z-40 bg-background", sticky && "sticky top-0", showSeparator && "border-b border-border")} {...sfProps}>
       <div className={cn(SHELL, "grid h-16 grid-cols-[1fr_auto] items-center gap-4 md:h-20 lg:h-[88px] lg:grid-cols-[1fr_auto_1fr]")}>
         <Link href="/" aria-label={store.name} title={store.name} className={cn("flex min-w-0 items-center gap-3 justify-self-start", FOCUS)}>
-          {logoSrc ? (
-            <Image src={logoSrc} alt={store.name} width={logoWidth} height={44} className="h-9 object-contain object-left lg:h-11" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+          {logo.type !== "image" ? (
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-9 object-contain object-left lg:h-11" textClassName="text-[1.375rem] tracking-[0.02em] text-foreground lg:text-[1.75rem]" textStyle={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }} />
+          ) : logoSrc ? (
+            <Image src={logoSrc} alt={store.name} width={logoWidth} height={44} className="h-9 object-contain object-left lg:h-11" style={imageLogoStyle(logo, logoWidth)} />
           ) : (
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-[1.0625rem] leading-none tracking-[0.04em] text-primary-foreground ring-1 ring-inset ring-accent/60" style={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }}>
               <span aria-hidden>{initialsOf(store.name)}</span>

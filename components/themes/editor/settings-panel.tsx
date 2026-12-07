@@ -197,9 +197,11 @@ function ElementEditor({ docId, sectionId, blockId, section, node, disabled, pro
           {def && def.settings.length > 0 ? (
             <div className="space-y-4">
               {def.settings
-                .filter((d) => d.group !== CARD_SETTING_GROUP && isSettingVisible(d, node.settings))
-                .map((d) => (
+                .filter((d) => d.group !== CARD_SETTING_GROUP && isSettingVisible(d, { ...Object.fromEntries(def.settings.map((x) => [x.id, x.default])), ...node.settings }))
+                .map((d, i, shown) => (
                   <div key={`${docId}:${sectionId}:${blockId ?? ""}:${d.id}`} data-setting-id={d.id} className="rounded-md">
+                    {/* A named group (the header's "Logo") gets a small heading where it starts. */}
+                    {d.group && d.group !== shown[i - 1]?.group ? <p className="mb-2 border-b pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{d.group}</p> : null}
                     <SettingField descriptor={d} value={node.settings?.[d.id]} disabled={disabled} error={problems[`${base}.${d.id}`]} onChange={(value) => onSetting(docId, sectionId, blockId, d.id, value)} />
                   </div>
                 ))}
