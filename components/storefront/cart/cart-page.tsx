@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { StoreLink as Link } from "@/components/storefront/store-link";
 import { formatBagPrice } from "@/lib/cart/format";
+import { wordingOf } from "@/lib/storefront/wording";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
 import type { SectionProps } from "../engine/looks";
@@ -23,6 +24,7 @@ const SHELL = "mx-auto w-full max-w-[var(--sf-page-width,96rem)] px-5 md:px-10";
  * against the store's live products, so a removed product or a changed price shows up here and not at checkout.
  */
 export function CartPageSection({ context, sectionId }: SectionProps) {
+  const wording = wordingOf(context.theme);
   const cart = useOptionalCart();
   const [notice, setNotice] = useState<string | null>(null);
   const isPreview = context.mode === "preview" || context.mode === "editor";
@@ -87,9 +89,9 @@ export function CartPageSection({ context, sectionId }: SectionProps) {
       ) : lines.length === 0 ? (
         <div className="flex flex-col items-start gap-6 py-16 md:py-24">
           <p className="text-[1.75rem] leading-tight md:text-[2.25rem]" style={DISPLAY}>
-            Your bag is empty
+            {wording.emptyCartTitle}
           </p>
-          <p className={cn("max-w-md text-[17px] leading-7", MUTED)}>Pieces you add appear here, saved in this browser for this store.</p>
+          <p className={cn("max-w-md text-[17px] leading-7", MUTED)}>{wording.emptyCartMessage}</p>
           <Link href="/products" className="inline-flex h-12 items-center rounded-[var(--pg-btn-radius,9999px)] bg-primary px-7 text-[16px] font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-hover,var(--primary))]">
             Continue shopping
           </Link>
