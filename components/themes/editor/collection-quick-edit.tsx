@@ -120,7 +120,7 @@ function Form({ collection, field, canEdit, onCancel, onDone, onStateChange, onS
       </div>
       <div className="space-y-1.5">
         <Label className="text-xs font-medium">Picture</Label>
-        <ImageUploader value={images} onChange={setImages} scope="collection" ownerId={collection.id} max={1} single disabled={disabled} />
+        <ImageUploader value={images} onChange={setImages} scope="collection" purpose="collection" ownerId={collection.id} max={1} single disabled={disabled} />
         <p className="text-xs text-muted-foreground">Upload a new picture to replace the current one.</p>
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}

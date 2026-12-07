@@ -3,8 +3,11 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, ImagePlus, Loader2, Star, Trash2, TriangleAlert } from "lucide-react";
-import { requestUploadsAction } from "@/app/(dashboard)/dashboard/uploads/actions";
+import { discardUploadsAction, requestUploadsAction } from "@/app/(dashboard)/dashboard/uploads/actions";
 import { Button } from "@/components/ui/button";
+import { prepareImage, type PreparedImage } from "@/lib/images/process";
+import { purposeForScope, type ImagePurpose } from "@/lib/images/purpose";
+import { uploadPrepared, uploadRequestFor } from "@/lib/images/upload";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
 import { uuid } from "@/lib/utils/uuid";
@@ -34,10 +37,12 @@ type Props = {
   /** Single-image mode (collection or category image / store logo). */
   single?: boolean;
   label?: string;
+  /** What the picture is for: decides the sizes it is resized to before upload (see lib/images/purpose.ts). Defaults from `scope`. */
+  purpose?: ImagePurpose;
 };
 
 /** PUT the file to a Supabase signed upload URL with real progress (same wire format as supabase-js uploadToSignedUrl). */
-export function putWithProgress(signedUrl: string, file: File, onProgress: (pct: number) => void): Promise<void> {
+export function putWithProgress(signedUrl: string, file: Blob, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", signedUrl);
@@ -54,7 +59,7 @@ export function putWithProgress(signedUrl: string, file: File, onProgress: (pct:
   });
 }
 
-export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, single, label = "Images" }: Props) {
+export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, single, label = "Images", purpose = purposeForScope(scope) }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -81,22 +86,40 @@ export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, 
     const items: ImageItem[] = files.map((f) => ({ key: uuid(), path: null, altText: null, preview: URL.createObjectURL(f), progress: 0, status: "uploading", saved: false }));
     onChange((prev) => (single ? items : [...prev, ...items]));
 
-    const res = await requestUploadsAction({ scope, ownerId, files: files.map((f) => ({ type: f.type, size: f.size })) });
+    // Resized and compressed here, one picture at a time so a phone never holds several decoded pictures at once.
+    const prepared: PreparedImage[] = [];
+    for (const f of files) prepared.push(await prepareImage(f, purpose).catch((): PreparedImage => ({ kind: "original", file: f, type: f.type, reason: "failed" })));
+
+    const res = await requestUploadsAction({ scope, ownerId, files: prepared.map(uploadRequestFor) });
     if (!res.ok || !res.data) {
       for (const it of items) patch(it.key, { status: "error", error: res.ok ? "Upload not permitted" : res.error });
       return;
     }
+    const deps = {
+      put: putWithProgress,
+      discard: async (paths: string[]) => {
+        const r = await discardUploadsAction({ scope, ownerId, paths });
+        return r.ok ? null : r.error;
+      },
+    };
+    const cleanupProblems: string[] = [];
     await Promise.all(
-      files.map(async (file, i) => {
+      prepared.map(async (p, i) => {
         const target = res.data![i];
-        try {
-          await putWithProgress(target.signedUrl, file, (progress) => patch(items[i].key, { progress }));
-          patch(items[i].key, { path: target.path, status: "done", progress: 100 });
-        } catch (e) {
-          patch(items[i].key, { status: "error", error: e instanceof Error ? e.message : "Upload failed" });
+        const out = target
+          ? await uploadPrepared(p, target, deps, (progress) => patch(items[i].key, { progress }))
+          : ({ ok: false, error: "Upload not permitted" } as const);
+        // Only the main path is kept; the smaller sizes follow from its name and are never stored.
+        if (out.ok) patch(items[i].key, { path: out.path, status: "done", progress: 100 });
+        else {
+          patch(items[i].key, { status: "error", error: out.error });
+          if ("cleanupError" in out && out.cleanupError) cleanupProblems.push(out.cleanupError);
         }
       }),
     );
+    if (cleanupProblems.length) {
+      setNotice((n) => [n, `Some partly uploaded files could not be removed (${cleanupProblems[0]}). They are unused and do not affect your images.`].filter(Boolean).join(". "));
+    }
   }
 
   const remove = (item: ImageItem) => {

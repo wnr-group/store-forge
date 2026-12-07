@@ -148,7 +148,7 @@ export function CollectionForm({ mode, initial, products, canDelete, embedded }:
             </FormField>
           </SectionCard>
           <SectionCard title="Image">
-            <ImageUploader value={image} onChange={setImage} scope="collection" ownerId={id} max={1} single disabled={pending} label="Collection image" />
+            <ImageUploader value={image} onChange={setImage} scope="collection" purpose="collection" ownerId={id} max={1} single disabled={pending} label="Collection image" />
           </SectionCard>
           {mode === "edit" && canDelete ? (
             <Button type="button" variant="outline" className="w-full text-destructive hover:text-destructive" onClick={() => setConfirmDelete(true)} disabled={pending}>
