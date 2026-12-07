@@ -8,9 +8,13 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROUTES } from "@/config/app";
 import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
-import { canViewOrders } from "@/lib/auth/permissions";
+import { LiveStoreCard } from "@/components/dashboard/live-store-card";
+import { canManageStore, canViewOrders } from "@/lib/auth/permissions";
+import { lookOf } from "@/lib/templates/engine/theme-style";
 import { requireWorkspace } from "@/lib/tenant/context";
 import { getAnalytics } from "@/services/analytics.service";
+import { getPublishedDesign } from "@/services/storefront.service";
+import { getPreviewStoreData, listTemplates } from "@/services/theme.service";
 
 export const metadata: Metadata = { title: "Overview" };
 
@@ -30,6 +34,9 @@ export default async function DashboardPage() {
   const data = showAnalytics ? await getAnalytics(30) : null;
   const root = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
   const storeUrl = storefrontUrl(store.slug, root, active.tenant.publicId);
+  // What is live (the published design, never the draft). A failure here only hides the details; it never breaks the overview.
+  const [templates, design, previewData] = await Promise.all([listTemplates().catch(() => null), getPublishedDesign(store.slug).catch(() => null), getPreviewStoreData().catch(() => null)]);
+  const published = design ? { versionNumber: design.layout.template.version_number, look: lookOf(design.layout.theme) } : null;
 
   return (
     <>
@@ -58,6 +65,7 @@ export default async function DashboardPage() {
           </>
         }
       />
+      <LiveStoreCard host={storefrontHost(store.slug, root, active.tenant.publicId)} url={storeUrl} templates={templates} published={published} canManage={canManageStore(active)} design={design ? { document: design.layout.template.document, theme: design.layout.theme, groups: design.layout.groups ?? {} } : null} data={previewData} />
       {data ? <AnalyticsView data={data} currency={store.currency} timezone={store.timezone} /> : null}
     </>
   );
