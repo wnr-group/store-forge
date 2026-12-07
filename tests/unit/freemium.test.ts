@@ -46,7 +46,7 @@ const EXPIRED = plan([], { subscriptionStatus: "expired", entitled: false });
 const GROWTH = plan(["catalog_management", "order_management", "storefront_design", "discount_codes"]);
 
 /** The sidebar entries that are open on every plan. Everything else in the menu needs a feature. */
-const OPEN_ON_EVERY_PLAN: string[] = [ROUTES.dashboard, ROUTES.integrations, ROUTES.stores, ROUTES.settings, ROUTES.billing];
+const OPEN_ON_EVERY_PLAN: string[] = [ROUTES.dashboard, ROUTES.integrations, ROUTES.stores, ROUTES.settings, ROUTES.billing, ROUTES.templates];
 
 describe("which menu entries a plan locks", () => {
   it("gives every entry of the menu either a feature or a place in the always-open list, so nothing is forgotten", () => {
@@ -55,9 +55,9 @@ describe("which menu entries a plan locks", () => {
     for (const href of Object.keys(NAV_FEATURE)) expect(hrefs.has(href), `${href} is not in the menu`).toBe(true);
   });
 
-  it("locks the products, orders, customers, themes, marketing and analytics entries on the Free plan, and nothing else", () => {
+  it("locks the products, orders, customers, the theme editor, marketing and analytics entries on the Free plan, and nothing else", () => {
     const locked = Object.keys(lockedNavItems(FREE));
-    for (const href of [ROUTES.products, ROUTES.categories, ROUTES.collections, ROUTES.inventory, ROUTES.orders, ROUTES.customers, ROUTES.templates, ROUTES.themeEditor, ROUTES.navigation, ROUTES.discounts, ROUTES.campaigns, ROUTES.abandonedCarts, ROUTES.analytics])
+    for (const href of [ROUTES.products, ROUTES.categories, ROUTES.collections, ROUTES.inventory, ROUTES.orders, ROUTES.customers, ROUTES.themeEditor, ROUTES.navigation, ROUTES.discounts, ROUTES.campaigns, ROUTES.abandonedCarts, ROUTES.analytics])
       expect(locked, href).toContain(href);
     for (const href of OPEN_ON_EVERY_PLAN) expect(locked, href).not.toContain(href);
     expect(lockedNavItems(FREE)[ROUTES.products]).toEqual({ feature: "catalog_management", access: "missing" });
@@ -139,7 +139,8 @@ describe("the menu with locks", () => {
     for (const label of ["Products", "Orders", "Customers", "Themes", "Analytics"]) expect(html, label).toContain(label);
     expect(html).not.toContain(`href="${ROUTES.products}"`);
     expect(html).not.toContain(`href="${ROUTES.orders}"`);
-    expect(html).not.toContain(`href="${ROUTES.templates}"`);
+    // The theme store is open to browse on every plan.
+    expect(html).toContain(`href="${ROUTES.templates}"`);
     expect(html).toContain("Products, locked. Needs a paid plan");
     expect(html).toContain('aria-haspopup="dialog"');
     expect(html).toContain("lucide-lock");

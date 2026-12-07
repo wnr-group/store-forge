@@ -32,7 +32,6 @@ export const NAV_FEATURE: Record<string, FeatureKey> = {
   [ROUTES.customers]: "order_management",
   [ROUTES.shipping]: "order_management",
   [ROUTES.taxes]: "order_management",
-  [ROUTES.templates]: "storefront_design",
   [ROUTES.themeEditor]: "storefront_design",
   [ROUTES.navigation]: "storefront_design",
   [ROUTES.discounts]: "discount_codes",

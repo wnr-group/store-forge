@@ -84,7 +84,8 @@ export const useThemeDetail = (slug: string | null) =>
 
 export const useCurrentTheme = () => useQuery({ queryKey: themeKeys.current, queryFn: async () => unwrap(await getCurrentThemeAction()) });
 
-export const useTemplates = () => useQuery({ queryKey: themeKeys.templates, queryFn: async () => unwrap(await listTemplatesAction()) });
+/** `enabled: false` for a plan without storefront design: the list is part of the editor and the API refuses it there. */
+export const useTemplates = (enabled = true) => useQuery({ queryKey: themeKeys.templates, enabled, queryFn: async () => unwrap(await listTemplatesAction()) });
 
 export const useVersions = (templateId: string | null) =>
   useQuery({ queryKey: themeKeys.versions(templateId ?? ""), enabled: Boolean(templateId), queryFn: async () => unwrap(await getVersionsAction(templateId)) });
