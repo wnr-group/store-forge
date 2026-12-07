@@ -64,7 +64,6 @@ export const ROUTES = {
   stores: "/dashboard/stores",
   templates: "/dashboard/templates",
   themeEditor: "/dashboard/templates/editor",
-  pages: "/dashboard/pages",
   navigation: "/dashboard/navigation",
 } as const;
 

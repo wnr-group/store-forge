@@ -2,7 +2,6 @@ import "server-only";
 import { listCollectionsApi } from "@/lib/api/endpoints/collection-api";
 import { listProductsApi } from "@/lib/api/endpoints/product-api";
 import { getStoreApi } from "@/lib/api/endpoints/store-api";
-import { listPagesApi } from "@/lib/api/endpoints/pages-api";
 import {
   applyPresetApi,
   applyThemeApi,
@@ -101,8 +100,6 @@ type PreviewOptions = {
   collectionProducts?: boolean;
   /** Also load the first product as a product page shows it, for the editor's product-page preview. */
   productPage?: boolean;
-  /** Also load the published content pages (About, Contact ...). */
-  contentPages?: boolean;
 };
 
 /**
@@ -149,16 +146,11 @@ export async function getPreviewStoreData(options: PreviewOptions = {}): Promise
     options.productPage && live && products[0] ? getPublicProductApi(store.slug, products[0].slug).then(toProductResource, () => null) : null,
   ]);
 
-  const contentPages = options.contentPages
-    ? await listPagesApi(tenant.id).then((rows) => rows.filter((r) => r.status === "published").map((r) => ({ title: r.title, slug: r.slug, body: r.body })), () => [])
-    : undefined;
-
   return {
     store: { name: store.name, slug: store.slug, description: store.description, logo_path: store.logoPath, currency: store.currency, products },
     collections,
     collectionProducts,
     productPage,
-    contentPages,
   };
 }
 

@@ -26,8 +26,6 @@ vi.mock("@/lib/api/endpoints/public-api", () => ({
   getPublicProductApi: (...a: unknown[]) => api.product(...a),
   getPublicCategoriesApi: (...a: unknown[]) => api.categories(...a),
   getPublicCategoryApi: (...a: unknown[]) => api.category(...a),
-  getPublicPagesApi: vi.fn(),
-  getPublicPageApi: vi.fn(),
 }));
 
 const store = (slug: string) => ({ name: `Store ${slug}`, slug, description: null, logoPath: null, currency: "INR", products: [], template: null });

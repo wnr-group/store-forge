@@ -38,7 +38,7 @@ export default async function ThemeEditorPage({ searchParams }: Props) {
   const [docs, current, data] = await Promise.all([
     Promise.all([chosen, ...shared].map((t) => getTemplate(t.id))),
     getCurrentTheme(),
-    getPreviewStoreData({ collectionProducts: true, productPage: true, contentPages: true }),
+    getPreviewStoreData({ collectionProducts: true, productPage: true }),
   ]);
 
   // The Product page starts on the linked product, or on the store's first product as it always did.

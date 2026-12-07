@@ -783,7 +783,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
     }
     if (route.page === "content") {
       if (!themeDocId) return;
-      if (!target.contentPages.some((p) => p.slug === route.slug)) toast.message("There is no page at /" + route.slug + " yet. Showing the layout all content pages share; add the page under Pages.");
+      if (!target.contentPages.some((p) => p.slug === route.slug)) toast.message("There is no page at /" + route.slug + " yet. Showing the layout all content pages share.");
       return void goTo(virtualId("content"), target.contentPages.some((p) => p.slug === route.slug) ? { kind: "content", slug: route.slug } : undefined);
     }
     if (themeDocId) void goTo(virtualId(route.page));
