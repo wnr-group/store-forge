@@ -3,6 +3,8 @@ import localFont from "next/font/local";
 import Script from "next/script";
 import { ThemedToaster } from "@/components/shared/themed-toaster";
 import { THEME_INIT_SCRIPT } from "@/lib/theme/script";
+import { PlatformNameProvider } from "@/components/shared/platform-name";
+import { getPublicBranding } from "@/services/platform-settings.service";
 import { APP_NAME } from "@/config/app";
 import { PLATFORM_ICONS } from "@/lib/storefront/seo";
 import "./globals.css";
@@ -35,14 +37,15 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const { platformName } = await getPublicBranding();
   return (
     // suppressHydrationWarning: the theme-init script below sets the `dark` class before React hydrates.
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${geistMono.variable} ${manrope.variable} ${dmSans.variable} ${jost.variable} ${cormorantGaramond.variable} ${plusJakartaSans.variable} ${archivo.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         {/* beforeInteractive: Next injects it into the initial HTML and runs it before hydration, without React re-rendering a <script>. */}
         <Script id="theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-        {children}
+        <PlatformNameProvider name={platformName}>{children}</PlatformNameProvider>
         <ThemedToaster />
       </body>
     </html>

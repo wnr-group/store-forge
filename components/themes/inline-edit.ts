@@ -20,7 +20,7 @@ export function textNodeUnderPointer(event: { clientX: number; clientY: number }
 /** Can this text be edited in place? Its element must hold nothing but this text (no other tags or pieces of text inside). */
 export function canEditInPlace(node: Text): boolean {
   const el = node.parentElement;
-  return !!el && el.childNodes.length === 1 && !el.closest("[contenteditable]");
+  return !!el && el.childNodes.length === 1 && !el.closest("[contenteditable], [data-sf-locked]");
 }
 
 /**

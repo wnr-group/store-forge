@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Lock, Search } from "lucide-react";
+import { useUpgrade } from "@/components/billing/upgrade-provider";
 import { Button } from "@/components/ui/button";
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { visibleNavItems, type NavKey } from "./nav-config";
@@ -11,6 +12,7 @@ import { visibleNavItems, type NavKey } from "./nav-config";
 export function CommandSearch({ navKey, hidden }: { navKey: NavKey; hidden?: string[] }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const { locks, open: openUpgrade } = useUpgrade();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -26,7 +28,10 @@ export function CommandSearch({ navKey, hidden }: { navKey: NavKey; hidden?: str
 
   const go = (href: string) => {
     setOpen(false);
-    router.push(href);
+    const lock = locks[href];
+    // A locked section explains itself instead of opening a page the plan does not include.
+    if (lock) openUpgrade(lock.feature, lock.access);
+    else router.push(href);
   };
 
   return (
@@ -51,6 +56,7 @@ export function CommandSearch({ navKey, hidden }: { navKey: NavKey; hidden?: str
                 <CommandItem key={item.href} value={item.label} onSelect={() => go(item.href)}>
                   <item.icon aria-hidden />
                   {item.label}
+                  {locks[item.href] ? <Lock className="ml-auto size-3.5 text-muted-foreground" aria-label="Needs a paid plan" /> : null}
                 </CommandItem>
               ))}
             </CommandGroup>

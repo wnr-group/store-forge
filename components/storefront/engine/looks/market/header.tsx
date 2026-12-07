@@ -8,6 +8,7 @@ import { AccountLink } from "@/components/storefront/account-link";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { cn } from "@/lib/utils";
+import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
 import { resolveImage } from "../../ui";
 import type { SectionProps } from "..";
 import { MarketSearch } from "./search";
@@ -61,12 +62,15 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
+  const logo = readLogo(node.settings, store.name);
   const searchHref = context.basePath ? `${context.basePath}/search` : "/search";
   const cartCount = cart?.ready ? cart.count : 0;
   const wishCount = wishlist?.ready ? wishlist.count : 0;
 
-  const mark = logoSrc ? (
-    <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left" style={{ width: "auto", maxWidth: `${logoWidth}px` }} />
+  const mark = logo.type !== "image" ? (
+    <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain object-left" textClassName="max-w-[14rem] text-[17px] font-extrabold tracking-tight text-primary-foreground" textStyle={{ fontFamily: "var(--sf-font-heading)" }} />
+  ) : logoSrc ? (
+    <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left" style={imageLogoStyle(logo, logoWidth)} />
   ) : (
     <Logo name={store.name} />
   );

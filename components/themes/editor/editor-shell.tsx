@@ -42,12 +42,13 @@ import {
   addBlock, addSection, createBlockNode, createState, dirtyDocs, duplicateSection, isDirty, markSaved, moveBlock, moveSection, removeBlock, removeSection,
   replaceDoc, restoreDocs, resetElementStyle, select, setElementStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
 } from "@/lib/themes/editor/state";
-import { ActionError, themeKeys, useDraftChecks, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
+import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
 import { hasStoreProducts, previewData, type PreviewData, type PreviewMode } from "@/lib/themes/preview-data";
-import type { PickerProduct, PreviewStoreData, ProductPreview, TemplateSummary, ThemeKind } from "@/lib/themes/types";
+import type { PickerProduct, PreviewStoreData, ProductPreview, RestoreResult, TemplateSummary, ThemeKind, ThemeRelease } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
 import { draftsToCheck } from "@/lib/themes/editor/draft-checks";
 import { createFlusher, saveFailureMessage, type FlushResult } from "@/lib/themes/editor/flusher";
+import { restoredNotice, revisionsOf } from "@/lib/themes/editor/restore";
 import { productLayoutState, publicationStatus, refetchTemplateStatesOnOpen, refreshTemplateStates } from "@/lib/themes/refresh";
 import { advanceHistory, canRedo, canUndo, clearHistory, mergeRestored, pruneHistory, redo, snapshotOf, undo, type Snapshot } from "@/lib/themes/editor/history";
 import { ProductCustomizer } from "./product-customizer";
@@ -211,6 +212,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
 
   const templates = useTemplates();
   const publish = usePublishTheme();
+  // Set while the draft holds a restored version that is not published yet.
+  const pendingRestore = usePendingRestore();
 
   const page = state.docs[state.pageId];
   const byKind = (kind: ThemeKind) => Object.values(state.docs).find((d) => d.kind === kind)?.templateId ?? null;
@@ -806,7 +809,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
     }
     if (route.page === "content") {
       if (!themeDocId) return;
-      if (!target.contentPages.some((p) => p.slug === route.slug)) toast.message("There is no page at /" + route.slug + " yet. Showing the layout all content pages share; add the page under Pages.");
+      if (!target.contentPages.some((p) => p.slug === route.slug)) toast.message("There is no page at /" + route.slug + " yet. Showing the layout all content pages share.");
       return void goTo(virtualId("content"), target.contentPages.some((p) => p.slug === route.slug) ? { kind: "content", slug: route.slug } : undefined);
     }
     if (themeDocId) void goTo(virtualId(route.page));
@@ -838,12 +841,33 @@ export function EditorShell({ init }: { init: EditorInit }) {
     toast.success("Loaded the latest version");
   };
 
-  const afterRestore = async (templateId: string) => {
-    await loadDoc(templateId);
-    if (themeDocId && templateId === themeDocId) commit((s) => rebuildVirtualPages(s, themeDocId));
-    forgetDocsNow([templateId]);
+  /**
+   * Saves what is typed so far and reports the revision of every page, so a restore sees exactly what the editor sees. Anything unsaved is
+   * therefore a server draft first: if the restore replaces it, it is kept as a backup. Null when saving failed (the message is shown).
+   */
+  const prepareRestore = async (): Promise<{ revisions: Record<string, number> } | null> => {
+    const saved: FlushResult = hasLocalProblems && !allSaved() ? { ok: false, reason: "validation" } : await flusher.settle(allSaved);
+    if (!saved.ok) {
+      toast.error(saveFailureMessage(saved));
+      return null;
+    }
+    return { revisions: revisionsOf(stateRef.current.docs, isVirtualId) };
+  };
+
+  /** An old version was loaded into the draft: show it. Nothing is live yet; the banner says so until the theme is published. */
+  const afterRestore = async (result: RestoreResult, release: ThemeRelease) => {
+    setLoadingPage(true);
+    await Promise.all(Object.keys(stateRef.current.docs).filter((id) => !isVirtualId(id)).map(loadDoc));
+    if (themeDocId) commit((s) => rebuildVirtualPages(s, themeDocId));
+    setServerProblems({});
+    setPresConflict(null);
+    setSaveState("idle");
+    setLoadingPage(false);
+    forgetDocsNow("all");
     setVersionsOpen(false);
     void refreshTemplateStates(queryClient);
+    const notice = restoredNotice(release.releaseNumber, result);
+    toast.success(notice.title, { description: notice.description });
   };
 
   // ---- publish -------------------------------------------------------------------------------------------------
@@ -1121,6 +1145,15 @@ export function EditorShell({ init }: { init: EditorInit }) {
           </AlertDescription>
         </Alert>
       ) : null}
+      {pendingRestore.data ? (
+        <Alert className="items-center rounded-none border-x-0 border-amber-500/40 bg-amber-500/10 *:[svg]:translate-y-0 *:[svg]:self-center">
+          <HistoryIcon aria-hidden />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            Version {pendingRestore.data.releaseNumber} is loaded as a draft. It is not live yet: publish to make it live as a new version.
+            {init.canManage ? <Button size="sm" variant="outline" onClick={() => { setPublishOpen(true); void refetchTemplateStatesOnOpen(queryClient); }}><Rocket aria-hidden /> Review and publish</Button> : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {!init.canManage ? (
         <Alert className="rounded-none border-x-0"><AlertDescription>You can look around but not change anything. Editing needs access to store settings.</AlertDescription></Alert>
       ) : null}
@@ -1358,14 +1391,14 @@ export function EditorShell({ init }: { init: EditorInit }) {
         }}
       />
 
-      <VersionsSheet open={versionsOpen} onClose={() => setVersionsOpen(false)} templateId={isVirtualId(state.pageId) && themeDocId ? themeDocId : state.pageId} pageName={isVirtualId(state.pageId) ? "Theme settings and other pages" : (PAGE_LABEL[page.kind] ?? page.name)} canManage={init.canManage} hasUnsavedChanges={isDirty(page) || (themeDocId ? isDirty(state.docs[themeDocId]) : false)} onRestored={(id) => void afterRestore(id)} />
+      <VersionsSheet open={versionsOpen} onClose={() => setVersionsOpen(false)} canManage={init.canManage} data={preview} productResource={productResource ?? target.productResource} collectionResource={target.collectionResource} hasUnsavedChanges={dirtyCount > 0} prepareRestore={prepareRestore} onRestored={(result, release) => void afterRestore(result, release)} />
 
       <AlertDialog open={publishOpen} onOpenChange={setPublishOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Publish your theme?</AlertDialogTitle>
             <AlertDialogDescription>
-              Your latest changes go live on your store now: every page, the header, the footer, your theme settings and any product settings you have saved. Each page is saved as a numbered version you can restore later. Product details, customers and orders are not affected.
+              Your latest changes go live on your store now: every page, the header, the footer, your theme settings and any product settings you have saved. Your whole theme is saved as a new numbered version, so you can preview or restore any earlier one later. Product details, customers and orders are not affected.
             </AlertDialogDescription>
             <PublishSummary
               pages={waitingPages.map((t) => PAGE_LABEL[t.kind] ?? t.name)}

@@ -10,7 +10,6 @@ import { canManageStore } from "@/lib/auth/permissions";
 import { requireWorkspaceCan } from "@/lib/tenant/context";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { readMenu } from "@/lib/themes/navigation";
-import { listPages } from "@/services/pages.service";
 import { getPreviewStoreData, getTemplate, listTemplates } from "@/services/theme.service";
 
 export const metadata: Metadata = { title: "Navigation" };
@@ -39,7 +38,7 @@ export default async function NavigationPage() {
     );
   }
 
-  const [detail, pages, data] = await Promise.all([getTemplate(header.id), listPages(), getPreviewStoreData()]);
+  const [detail, data] = await Promise.all([getTemplate(header.id), getPreviewStoreData()]);
   const document = detail.document as unknown as TemplateDocument;
 
   if (readMenu(document) === null) {
@@ -57,7 +56,6 @@ export default async function NavigationPage() {
     { label: "All collections", url: "/collections" },
     { label: "Search", url: "/search" },
     ...data.collections.map((c) => ({ label: `Collection: ${c.name}`, url: `/collections/${c.slug}` })),
-    ...pages.filter((p) => p.status === "published").map((p) => ({ label: `Page: ${p.title}`, url: `/${p.slug}` })),
   ];
 
   return (

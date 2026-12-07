@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { Store } from "lucide-react";
+import { APP_NAME } from "@/config/app";
 import { publicImageUrl } from "@/lib/storage/paths";
 import type { TemplateProps } from "@/lib/templates/types";
 import { ProductGrid } from "./product-grid";
@@ -32,7 +33,7 @@ export function ClassicTemplate({ store, settings }: TemplateProps) {
         <ProductGrid store={store} accent={settings.accentColor} />
       </main>
 
-      <footer className="border-t py-6 text-center text-sm text-muted-foreground">{store.name} · Powered by StoreForge</footer>
+      <footer className="border-t py-6 text-center text-sm text-muted-foreground">{`${store.name} · Powered by ${APP_NAME}`}</footer>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { absoluteUrl, copyText } from "@/lib/clipboard";
 import { timeAgo, type Deployment } from "@/lib/themes/editor/deployment";
 import { cn } from "@/lib/utils";
 
@@ -43,12 +44,8 @@ export function DeploymentDialog({
   onHistory: () => void;
 }) {
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Could not copy the link.");
-    }
+    if (await copyText(absoluteUrl(url))) toast.success("Link copied");
+    else toast.error("Could not copy the link. Select the address and copy it yourself.");
   };
 
   return (

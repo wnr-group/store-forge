@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/config/app";
+import { absoluteUrl, copyText } from "@/lib/clipboard";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { LOOK_LABELS, lookThemeName, type LookId } from "@/lib/templates/looks";
 import { deploymentFromTemplates, pendingFromTemplates, timeAgo } from "@/lib/themes/editor/deployment";
@@ -88,12 +89,8 @@ export function PublishStatus({
   const draftIsDifferent = Boolean(theme && (!deployedName || lookThemeName(deployed!.look) === null ? !live : theme.name.toLowerCase() !== deployedName.toLowerCase()));
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      toast.success("Link copied");
-    } catch {
-      toast.error("Could not copy the link.");
-    }
+    if (await copyText(absoluteUrl(url))) toast.success("Link copied");
+    else toast.error("Could not copy the link. Select the address and copy it yourself.");
   };
 
   return (

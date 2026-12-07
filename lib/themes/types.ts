@@ -185,3 +185,40 @@ export type ThemeConfiguration = {
   published: { versionNumber: number; publishedAt: string; document: Record<string, unknown> } | null;
   hasUnpublishedChanges: boolean;
 };
+
+/** One numbered version of the WHOLE theme (every publish adds one). Immutable: restoring one loads it as a draft and publishing it makes a new version. */
+export type ThemeRelease = {
+  id: string;
+  releaseNumber: number;
+  /** `restore`: published after an older version was loaded as a draft. `migration`: history from before versions were numbered. */
+  source: "publish" | "restore" | "migration";
+  label: string | null;
+  publishedAt: string;
+  publishedBy: { userId: string; name: string | null; email: string | null } | null;
+  restoredFrom: { id: string; releaseNumber: number } | null;
+  isLive: boolean;
+  pageCount: number;
+  changedPages: number;
+};
+
+/** An old version drawn by the editor's preview: its pages, theme settings and shared parts exactly as published. Read-only. */
+export type ReleasePreview = {
+  release: ThemeRelease;
+  pages: { templateId: string; kind: ThemeKind; name: string; isDefault: boolean; versionNumber: number; document: Record<string, unknown> }[];
+  theme: Record<string, unknown> | null;
+  groups: { header: Record<string, unknown> | null; footer: Record<string, unknown> | null; announcement: Record<string, unknown> | null };
+  storeSlug: string;
+};
+
+/** The version the current draft was restored from, until the theme is published or another theme is applied. */
+export type PendingRestore = { releaseId: string; releaseNumber: number; restoredAt: string };
+
+export type RestoreResult = {
+  releaseId: string;
+  releaseNumber: number;
+  pages: { templateId: string; kind: ThemeKind; name: string; action: "loaded" | "unchanged" | "skipped" }[];
+  /** Drafts with unpublished changes that were saved as backups before being replaced. */
+  draftsBackedUp: number;
+  warnings: { type: string; kind: ThemeKind; path: string }[];
+};
+

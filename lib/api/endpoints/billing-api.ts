@@ -11,6 +11,8 @@ export type MyEntitlementsApi = {
   planCode: string;
   planName: string;
   isUnrestricted: boolean;
+  /** On the Free plan (no price for either period). */
+  isFree: boolean;
   subscriptionStatus: string;
   entitled: boolean;
   trialEndsAt: string | null;
@@ -19,6 +21,9 @@ export type MyEntitlementsApi = {
   limits: LimitStateApi[];
   attention: LimitStateApi[];
 };
+
+/** Whether the organization may buy a plan from the dashboard, and why not (`canceled`, `past_due`, `paid_plan_active`, `no_subscription`). */
+export type PlanChangeStateApi = { allowed: boolean; reason: string | null; isFree: boolean; status: string | null };
 
 export type PaymentIntentApi = { orderId: string; keyId: string; amountMinor: number; currency: string; invoiceNumber: string };
 export type PaymentVerifiedApi = { result: string; invoiceStatus: "open" | "paid" | "void" };
@@ -35,6 +40,13 @@ export const listMyInvoicesApi = async (organizationId: string, query: ApiQuery 
 
 export const getMyInvoiceApi = async (organizationId: string, id: string) =>
   (await apiRequest<InvoiceDetailApi>(`/billing/invoices/${id}`, { organizationId })).data;
+
+export const getPlanChangeStateApi = async (organizationId: string) =>
+  (await apiRequest<PlanChangeStateApi>("/billing/plan-change", { organizationId })).data;
+
+/** The Owner chose a plan: the API issues (or reuses) the open invoice for it at the plan's own price. Nothing changes until it is paid and verified. */
+export const startPlanChangeApi = async (organizationId: string, input: { planCode: string; interval: "monthly" | "yearly" }) =>
+  (await apiRequest<InvoiceApi>("/billing/plan-change", { method: "POST", json: input, organizationId })).data;
 
 /** Creates a Razorpay order on StoreForge's own account for the full invoice amount. */
 export const startInvoicePaymentApi = async (organizationId: string, id: string) =>

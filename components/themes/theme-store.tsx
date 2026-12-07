@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ROUTES } from "@/config/app";
@@ -69,9 +70,9 @@ function useAfterOpen(active: boolean, delay = 220) {
   return active && ready;
 }
 
-type Props = { canManage: boolean; data: PreviewStoreData; /** The published design, shown as the deployment preview. */ deployed: DeployedDesign | null; /** The store's address for display and the address that opens it. */ storeHost: string; storeUrl: string };
+type Props = { canManage: boolean; /** The plan does not include storefront design: themes can be browsed and previewed, not applied or customized. */ designLocked?: boolean; data: PreviewStoreData; /** The published design, shown as the deployment preview. */ deployed: DeployedDesign | null; /** The store's address for display and the address that opens it. */ storeHost: string; storeUrl: string };
 
-export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: Props) {
+export function ThemeStore({ canManage, designLocked = false, data, deployed, storeHost, storeUrl }: Props) {
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [industry, setIndustry] = useState<ThemeIndustry | undefined>();
@@ -83,7 +84,7 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
 
   const list = useThemeList({ page, limit: PAGE_SIZE, search: deferredSearch || undefined, industry });
   const current = useCurrentTheme();
-  const templates = useTemplates();
+  const templates = useTemplates(!designLocked);
   const apply = useApplyTheme();
   // The merchant's own catalogue by default; demo content only when they ask for it.
   const [mode, setMode] = useState<PreviewMode>("store");
@@ -95,8 +96,13 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
   const live = templates.data ? deploymentFromTemplates(templates.data) : null;
   const pendingCount = templates.data ? pendingFromTemplates(templates.data).length : 0;
   const showStatusTab = hasWork || templates.isError;
+  // With no theme applied the presets of any catalogue theme can still be browsed, which is how a plan without storefront design sees them.
+  const [presetSlug, setPresetSlug] = useState<string | null>(null);
+  const browsable = list.data?.items ?? [];
+  const presetTheme = currentTheme ?? browsable.find((t) => t.slug === presetSlug) ?? browsable[0] ?? null;
+  const canBrowsePresets = Boolean(currentTheme) || (designLocked && presetTheme !== null);
   // A tab that is not offered (no theme applied yet, nothing to publish) falls back to the gallery.
-  const activeTab: StoreTab = (tab === "presets" && !currentTheme) || (tab === "status" && !showStatusTab) ? "themes" : tab;
+  const activeTab: StoreTab = (tab === "presets" && !canBrowsePresets) || (tab === "status" && !showStatusTab) ? "themes" : tab;
   const clearFilters = () => { setSearch(""); setIndustry(undefined); setPage(1); };
 
   const doApply = async (slug: string) => {
@@ -124,14 +130,14 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
 
       {!canManage ? (
         <Alert>
-          <AlertDescription>You can browse and preview themes. Ask the store owner for settings access to apply or customize one.</AlertDescription>
+          <AlertDescription>{designLocked ? "You can browse and preview themes on the free plan. Choose a plan to apply, customize and publish one." : "You can browse and preview themes. Ask the store owner for settings access to apply or customize one."}</AlertDescription>
         </Alert>
       ) : null}
 
       <Tabs value={activeTab} onValueChange={(v) => setTab(v as StoreTab)} className="gap-5">
         <TabsList variant="line" className="h-auto w-full justify-start overflow-x-auto border-b p-0" aria-label="Online store design">
           <StoreTabTrigger value="themes">Themes</StoreTabTrigger>
-          {currentTheme ? <StoreTabTrigger value="presets">Style presets</StoreTabTrigger> : null}
+          {canBrowsePresets ? <StoreTabTrigger value="presets">Style presets</StoreTabTrigger> : null}
           {showStatusTab ? (
             <StoreTabTrigger value="status">
               Live store
@@ -199,9 +205,17 @@ export function ThemeStore({ canManage, data, deployed, storeHost, storeUrl }: P
           )}
         </TabsContent>
 
-        {currentTheme ? (
-          <TabsContent value="presets">
-            <PresetPicker theme={currentTheme} canManage={canManage} data={preview} />
+        {canBrowsePresets && presetTheme ? (
+          <TabsContent value="presets" className="space-y-4">
+            {!currentTheme ? (
+              <label className="flex max-w-xs flex-col gap-1.5 text-sm font-medium">
+                Theme
+                <NativeSelect value={presetTheme.slug} onChange={(e) => setPresetSlug(e.target.value)}>
+                  {browsable.map((t) => <option key={t.slug} value={t.slug}>{t.name}</option>)}
+                </NativeSelect>
+              </label>
+            ) : null}
+            <PresetPicker key={presetTheme.slug} theme={presetTheme} canManage={canManage} data={preview} />
           </TabsContent>
         ) : null}
 

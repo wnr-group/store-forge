@@ -1,7 +1,6 @@
-import { BarChart3, Boxes, Megaphone, ShoppingBasket, TicketPercent, Building2, CreditCard, Landmark, ShoppingCart, Truck, FolderTree, KeyRound, LayoutDashboard, Layers, Menu, Package, Palette, PenTool, FileText, Plug, ScrollText, Settings, ShieldCheck, Store, UserCog, Users, Activity, Gauge, Receipt, SlidersHorizontal, Tags, type LucideIcon } from "lucide-react";
+import { BarChart3, Boxes, Megaphone, ShoppingBasket, TicketPercent, Building2, CreditCard, Landmark, ShoppingCart, Truck, FolderTree, KeyRound, LayoutDashboard, Layers, Menu, Package, Palette, PenTool, Plug, ScrollText, Settings, ShieldCheck, Store, UserCog, Users, Activity, Gauge, Receipt, SlidersHorizontal, Tags, type LucideIcon } from "lucide-react";
 import { ROUTES } from "@/config/app";
 import { can, type Actor, type Permission } from "@/lib/auth/permissions";
-export { hiddenFeatureHrefs } from "@/lib/billing/features";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; group?: string };
 
@@ -43,7 +42,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: ROUTES.analytics, label: "Analytics", icon: BarChart3, group: "Insights" },
   { href: ROUTES.templates, label: "Themes", icon: Palette, group: "Online Store", exact: true },
   { href: ROUTES.themeEditor, label: "Customize", icon: PenTool, group: "Online Store" },
-  { href: ROUTES.pages, label: "Pages", icon: FileText, group: "Online Store" },
   { href: ROUTES.navigation, label: "Navigation", icon: Menu, group: "Online Store" },
   { href: ROUTES.integrations, label: "Integrations", icon: Plug, group: "Workspace" },
   { href: ROUTES.stores, label: "Stores", icon: Store, group: "Workspace" },

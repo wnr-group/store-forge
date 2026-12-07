@@ -145,16 +145,6 @@ export type PublicCategoryDetailApi = {
 export const getPublicCategoryApi = async (slug: string, categorySlug: string) =>
   (await apiRequest<PublicCategoryDetailApi>(`/public/storefronts/${encodeURIComponent(slug)}/categories/${encodeURIComponent(categorySlug)}`, { anonymous: true, cache: storefrontCache(slug) })).data;
 
-/** `GET /public/storefronts/:slug/pages[/:pageSlug]`: published content pages only. */
-export type PublicPageLinkApi = { title: string; slug: string };
-export type PublicPageApi = { store: PublicProductApi["store"]; page: { title: string; slug: string; body: string; updated_at: string } };
-
-export const getPublicPagesApi = async (slug: string) =>
-  (await apiRequest<PublicPageLinkApi[]>(`/public/storefronts/${encodeURIComponent(slug)}/pages`, { anonymous: true, cache: storefrontCache(slug) })).data;
-
-export const getPublicPageApi = async (slug: string, pageSlug: string) =>
-  (await apiRequest<PublicPageApi>(`/public/storefronts/${encodeURIComponent(slug)}/pages/${encodeURIComponent(pageSlug)}`, { anonymous: true, cache: storefrontCache(slug) })).data;
-
 /** The published design of a page assigned to one product or collection (falls back to the store default). */
 export const getPublicLayoutForApi = async (slug: string, kind: "product" | "collection", resource: string) =>
   (await apiRequest<PublicLayoutApi>(`/public/storefronts/${encodeURIComponent(slug)}/layout`, { anonymous: true, cache: storefrontCache(slug), query: { kind, resource } })).data;

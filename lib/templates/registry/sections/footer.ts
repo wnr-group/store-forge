@@ -20,12 +20,6 @@ export const footerSection: SectionDefinition = {
       default: "#0f172a",
     },
     {
-      id: "copyrightText",
-      type: "text",
-      label: "Custom Copyright Text",
-      default: "",
-    },
-    {
       id: "showPaymentIcons",
       type: "toggle",
       label: "Show Payment Badges",

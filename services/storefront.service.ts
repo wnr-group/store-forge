@@ -8,15 +8,11 @@ import {
   getPublicCollectionsApi,
   getPublicLayoutApi,
   getPublicLayoutForApi,
-  getPublicPageApi,
-  getPublicPagesApi,
   getPublicProductApi,
   getStorefrontApi,
   type PublicCollectionApi,
   type PublicProductApi,
   type PublicLayoutApi,
-  type PublicPageApi,
-  type PublicPageLinkApi,
 } from "@/lib/api/endpoints/public-api";
 import { AppError } from "@/lib/errors";
 import type { CategoryDetailData, CategoryIndexData, CollectionProductSummary } from "@/components/storefront/engine/types";
@@ -322,17 +318,3 @@ export const getCategoryPage = cache(async (slug: string, categorySlug: string):
 export type PublishedFrame = { layout: PublishedDesign["layout"]; collections: PublicCollectionApi[]; collectionProducts?: Record<string, CollectionProductSummary[]> };
 
 export const getPublishedFrame = async (slug: string): Promise<PublishedFrame | null> => getPublishedDesign(slug);
-
-/** Published content pages: titles for menus. A failure means "no pages", never a broken store. */
-export const getPublicPageLinks = cache(async (slug: string): Promise<PublicPageLinkApi[]> => {
-  try {
-    return await getPublicPagesApi(slug);
-  } catch {
-    return [];
-  }
-});
-
-/** One published content page; drafts and unknown pages are null. */
-export const getPublicContentPage = cache(async (slug: string, pageSlug: string): Promise<PublicPageApi | null> =>
-  notFoundToNull(() => getPublicPageApi(slug, pageSlug)),
-);

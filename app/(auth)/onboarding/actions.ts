@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { ROUTES } from "@/config/app";
+import { FREE_PLAN_CODE, ROUTES } from "@/config/app";
 import { run } from "@/lib/actions/run";
 import { toFailure } from "@/lib/errors";
 import { logEvent } from "@/lib/observability/log";
@@ -32,9 +32,29 @@ export async function verifyCheckoutAction(input: unknown) {
  * Only works once the API has confirmed the payment.
  */
 export async function createStoreAction(input: unknown): Promise<ActionResult> {
+  return provisionStore(input, false);
+}
+
+/**
+ * Starts a customer on the Free plan and creates their store in one step, with no payment: the API settles a plan that costs nothing at
+ * once, and then creates the store exactly as it does after a payment. The plan is never an argument (it is always the free one).
+ */
+export async function createFreeStoreAction(input: unknown): Promise<ActionResult> {
+  return provisionStore(input, true);
+}
+
+async function provisionStore(input: unknown, free: boolean): Promise<ActionResult> {
   let destination: string = ROUTES.dashboard;
   try {
     const { storeName } = parseInput(storeNameSchema, input);
+    if (free) {
+      const started = await startCheckout({ planCode: FREE_PLAN_CODE, billingInterval: "monthly" });
+      // A free plan is paid at once; anything else means the plan is not free (or the person is already set up), and nothing is created.
+      if (started.payment || (started.state !== "store_required" && started.state !== "provisioned")) {
+        logEvent("warn", "action", { operation: "onboarding.store.create", outcome: "failed", code: "FREE_PLAN_UNAVAILABLE" });
+        return { ok: false, error: "The Free plan is not available right now. Choose a plan to continue.", code: "FREE_PLAN_UNAVAILABLE" };
+      }
+    }
     const store = await createStore({ storeName });
     // The new organization is the person's own (they are its Owner): confirm that with the API before remembering it as the active one.
     await requireTenantAccess(store.tenantId);
