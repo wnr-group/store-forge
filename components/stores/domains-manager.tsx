@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, CheckCircle2, Copy, Globe, Loader2, RefreshCw, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/clipboard";
 import {
   addDomainAction,
   removeDomainAction,
@@ -46,11 +47,10 @@ const ROUTING: Record<StoreDomain["routingStatus"], { tone: Tone; label: string 
 function CopyValue({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyText(value)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
+    } else {
       toast.error("Could not copy. Select the text and copy it by hand.");
     }
   };
