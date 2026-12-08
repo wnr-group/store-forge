@@ -24,3 +24,10 @@ export const planChangeSchema = z.object({
     .regex(/^[a-z0-9][a-z0-9_-]{1,38}[a-z0-9]$/, "Choose a plan"),
   interval: z.enum(["monthly", "yearly"], { error: "Choose monthly or yearly billing" }),
 });
+
+/** Razorpay Checkout's success values for a subscription authorization. The server checks all three with Razorpay; this only refuses garbage. */
+export const verifySubscriptionSchema = z.object({
+  razorpayPaymentId: z.string().trim().min(1).max(100),
+  razorpaySubscriptionId: z.string().trim().min(1).max(100),
+  razorpaySignature: z.string().trim().min(1).max(200),
+});
