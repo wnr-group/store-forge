@@ -178,7 +178,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
         </div>
       ) : null}
 
-      <nav aria-label="Shortcuts" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-white lg:hidden">
+      <nav data-sf-bottom-nav aria-label="Shortcuts" className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-white lg:hidden">
         <ul className="flex">
           {tabs.map((t) => {
             const on = t.href === "/" ? pathname === "/" : pathname.startsWith(t.href);

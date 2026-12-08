@@ -12,6 +12,7 @@ import { Field, INPUT, MUTED, Notice, PageTitle, PRIMARY_BUTTON, SECONDARY_BUTTO
 import { AccountAddresses } from "./account-addresses";
 import { AccountOrderDetail, AccountOrders } from "./account-orders";
 import { AccountFrame, CARD, CARD_TITLE, Skeleton, useSignInRedirect } from "./account-shell";
+import { PasswordField } from "./password-field";
 
 /**
  * Every page of the shopper's account area (sign in, create an account, overview, orders, one order, addresses) is this one
@@ -113,11 +114,11 @@ function AuthView({ storeSlug, mode, next, storeName }: { storeSlug: string; mod
           </Field>
         ) : null}
         <Field label="Password" htmlFor="ac-password" error={errors.password}>
-          <input id="ac-password" type="password" className={INPUT} autoComplete={register ? "new-password" : "current-password"} value={form.password} onChange={(e) => set({ password: e.target.value })} aria-invalid={!!errors.password} />
+          <PasswordField id="ac-password" autoComplete={register ? "new-password" : "current-password"} value={form.password} onChange={(e) => set({ password: e.target.value })} aria-invalid={!!errors.password} />
         </Field>
         {register ? (
           <Field label="Confirm password" htmlFor="ac-confirm" error={errors.confirm}>
-            <input id="ac-confirm" type="password" className={INPUT} autoComplete="new-password" value={form.confirm} onChange={(e) => set({ confirm: e.target.value })} aria-invalid={!!errors.confirm} />
+            <PasswordField id="ac-confirm" autoComplete="new-password" value={form.confirm} onChange={(e) => set({ confirm: e.target.value })} aria-invalid={!!errors.confirm} />
           </Field>
         ) : null}
         <button type="submit" className={PRIMARY_BUTTON} disabled={busy}>
@@ -231,13 +232,13 @@ function ProfileView({ storeSlug }: { storeSlug: string }) {
           <h2 className={CARD_TITLE} style={{ fontFamily: "var(--sf-font-heading)" }}>Change password</h2>
           {pwMessage ? <Notice tone={pwMessage.tone}>{pwMessage.text}</Notice> : null}
           <Field label="Current password" htmlFor="pw-current" error={pwErrors.currentPassword}>
-            <input id="pw-current" type="password" className={INPUT} autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} aria-invalid={!!pwErrors.currentPassword} />
+            <PasswordField id="pw-current" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw((p) => ({ ...p, currentPassword: e.target.value }))} aria-invalid={!!pwErrors.currentPassword} />
           </Field>
           <Field label="New password" htmlFor="pw-new" error={pwErrors.newPassword}>
-            <input id="pw-new" type="password" className={INPUT} autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} aria-invalid={!!pwErrors.newPassword} />
+            <PasswordField id="pw-new" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw((p) => ({ ...p, newPassword: e.target.value }))} aria-invalid={!!pwErrors.newPassword} />
           </Field>
           <Field label="Confirm new password" htmlFor="pw-confirm" error={pwErrors.confirm}>
-            <input id="pw-confirm" type="password" className={INPUT} autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} aria-invalid={!!pwErrors.confirm} />
+            <PasswordField id="pw-confirm" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw((p) => ({ ...p, confirm: e.target.value }))} aria-invalid={!!pwErrors.confirm} />
           </Field>
           <button type="submit" className={cn(SECONDARY_BUTTON, "sm:max-w-xs")} disabled={pwBusy}>
             {pwBusy ? "Changing…" : "Change password"}

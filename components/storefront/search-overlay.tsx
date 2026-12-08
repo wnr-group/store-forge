@@ -63,13 +63,13 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Search the store">
+    <div data-sf-overlay="" className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Search the store">
       <button type="button" aria-label="Close search" tabIndex={-1} onClick={onClose} className="absolute inset-0 animate-in bg-foreground/40 backdrop-blur-[2px] duration-200 fade-in-0" />
       <div className="relative mx-3 mt-3 animate-in rounded-lg border border-border bg-background p-4 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)] duration-200 slide-in-from-top-4 fade-in-0 sm:mx-auto sm:mt-[88px] sm:max-w-xl sm:p-5">
         <form role="search" onSubmit={submit} className="flex h-12 items-center gap-3 rounded-md border border-border bg-white pl-4 pr-1.5 focus-within:border-foreground">
           <Search className="size-[18px] shrink-0 text-[color:var(--sf-color-muted)]" strokeWidth={1.5} aria-hidden />
           <input ref={input} value={term} onChange={(e) => setTerm(e.target.value)} type="search" name="q" placeholder="Search products" aria-label="Search this store" autoComplete="off" className="h-full min-w-0 flex-1 appearance-none bg-transparent p-0 text-[16px] leading-none outline-none placeholder:text-[color:var(--sf-color-muted)] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden" />
-          <button type="button" onClick={onClose} aria-label="Close search" className="flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-muted">
+          <button type="button" onClick={onClose} aria-label="Close search" className="sf-hit flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-muted">
             <X className="size-5" strokeWidth={1.5} aria-hidden />
           </button>
         </form>

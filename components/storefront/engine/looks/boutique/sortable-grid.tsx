@@ -29,7 +29,8 @@ export function sortProducts(products: CardProduct[], sort: Sort): CardProduct[]
 
 type Tab = { slug: string; name: string };
 
-const chip = "inline-flex h-9 items-center rounded-full border px-4 text-[13px] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+// Taller on touch screens: the chips sit in sideways-scrolling rows, which would cut off an invisible larger hit area.
+const chip = "inline-flex h-9 [@media(pointer:coarse)]:h-10 items-center rounded-full border px-4 text-[13px] transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const chipOff = "border-border bg-background text-foreground hover:bg-primary hover:text-primary-foreground hover:border-primary";
 const chipOn = "border-primary bg-primary text-primary-foreground";
 
@@ -83,11 +84,11 @@ export function SortableGrid({ products, currency, columns, basePath, linked, co
       <div className="mb-6 space-y-3 border-y border-border py-3 text-[13px]">
         {bands.length > 0 ? (
           <div role="group" aria-label="Filter by price" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
-            <button type="button" aria-pressed={band === null} onClick={() => setBandId(null)} className={cn(chip, "h-8 shrink-0", band === null ? chipOn : chipOff)}>
+            <button type="button" aria-pressed={band === null} onClick={() => setBandId(null)} className={cn(chip, "h-8 shrink-0 [@media(pointer:coarse)]:h-10", band === null ? chipOn : chipOff)}>
               Any price
             </button>
             {bands.map((b) => (
-              <button key={b.id} type="button" aria-pressed={bandId === b.id} onClick={() => setBandId(bandId === b.id ? null : b.id)} className={cn(chip, "h-8 shrink-0", bandId === b.id ? chipOn : chipOff)}>
+              <button key={b.id} type="button" aria-pressed={bandId === b.id} onClick={() => setBandId(bandId === b.id ? null : b.id)} className={cn(chip, "h-8 shrink-0 [@media(pointer:coarse)]:h-10", bandId === b.id ? chipOn : chipOff)}>
                 {bandLabel(b, currency)}
               </button>
             ))}
@@ -105,7 +106,7 @@ export function SortableGrid({ products, currency, columns, basePath, linked, co
                     setInStock(false);
                     setBandId(null);
                   }}
-                  className="ml-1 text-foreground underline underline-offset-4"
+                  className="sf-hit ml-1 text-foreground underline underline-offset-4"
                 >
                   Clear filters
                 </button>
@@ -121,7 +122,7 @@ export function SortableGrid({ products, currency, columns, basePath, linked, co
             ) : null}
             <label className="inline-flex items-center gap-2 text-foreground">
               <span className="text-muted-foreground">Sort by</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-9 rounded-full border border-border bg-background px-3 text-[13px] text-foreground outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="h-9 rounded-full border border-border bg-background px-3 text-[16px] text-foreground md:text-[13px] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                 {SORTS.map((s) => (
                   <option key={s.value} value={s.value}>
                     {s.label}

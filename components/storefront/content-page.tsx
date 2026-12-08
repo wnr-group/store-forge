@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { defaultPageDocument, PAGE_LABELS, storedPageDocument, type PageKey } from "@/lib/storefront/pages";
+import { shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
 import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
 
 /**
@@ -24,7 +25,9 @@ async function designedPage(slug: string, pageSlug: string) {
 export async function contentPageMetadata(slug: string, pageSlug: string): Promise<Metadata> {
   const designed = await designedPage(slug, pageSlug);
   const store = designed ? await getPublicStorefront(slug) : null;
-  return designed && store ? { title: `${PAGE_LABELS[designed.key].replace(" page", "")} | ${store.name}` } : { title: "Page not found" };
+  if (!designed || !store) return { title: "Page not found" };
+  const title = PAGE_LABELS[designed.key].replace(" page", "");
+  return { title, ...shareMetadata({ title: `${title} | ${store.name}`, description: store.description, siteName: store.name, image: shareImageFromTheme(designed.frame.layout.theme) }) };
 }
 
 export async function ContentPageView({ slug, pageSlug }: { slug: string; pageSlug: string }) {

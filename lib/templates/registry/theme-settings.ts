@@ -2,6 +2,7 @@ import type { SettingDescriptor } from "../engine/descriptors";
 import { FONT_KEYS, FONT_REGISTRY, type FontKey } from "../engine/fonts";
 import { DEFAULT_LOOK, LOOK_IDS, LOOK_LABELS } from "../looks";
 import { ALLOWED_SOCIAL_NETWORKS } from "../engine/schema";
+import { WHATSAPP_MESSAGE_MAX } from "../../storefront/whatsapp";
 import { DEFAULT_WORDING, WORDING_GROUP, WORDING_KEYS, WORDING_LABELS, WORDING_MAX } from "../../storefront/wording";
 
 /**
@@ -73,6 +74,49 @@ export const themeSettingDescriptors: SettingDescriptor[] = [
     group: "brand",
     help: "How the sections are drawn. Set by the theme.",
     options: LOOK_IDS.map((id) => ({ label: LOOK_LABELS[id], value: id })),
+  },
+  // The merchant's own store settings. The API keeps these (and the favicon) when the theme is switched.
+  {
+    id: "shareImage",
+    type: "image",
+    label: "Social sharing image",
+    default: null,
+    group: "brand",
+    help: "Shown when someone shares a link to your store, for example on WhatsApp or Facebook. Best size: 1200 × 630 pixels. Products, collections and categories with their own picture show that instead. Apps may keep an old preview for a while.",
+  },
+  {
+    id: "whatsappEnabled",
+    type: "toggle",
+    label: "WhatsApp button",
+    default: false,
+    group: "brand",
+    help: "Shows a floating button that opens a WhatsApp chat with you. Nothing is sent until the shopper sends it. It is not shown at checkout.",
+  },
+  {
+    id: "whatsappNumber",
+    type: "text",
+    label: "WhatsApp number",
+    default: "",
+    group: "brand",
+    placeholder: "+91 98765 43210",
+    help: "Start with + and your country code. Once published, this number can be read publicly, even while the button is switched off.",
+  },
+  {
+    id: "whatsappMessage",
+    type: "textarea",
+    label: "WhatsApp message",
+    default: "",
+    group: "brand",
+    max: WHATSAPP_MESSAGE_MAX,
+    help: "Optional. Filled in for the shopper when the chat opens. Up to 300 characters.",
+  },
+  {
+    id: "allowSearchIndexing",
+    type: "toggle",
+    label: "Show store in search engines",
+    default: true,
+    group: "brand",
+    help: "When off, search engines are asked not to list any page of your store. Existing results can take days or weeks to disappear, and returning also takes time. Anyone with the link can still visit. Publish to apply.",
   },
   color("primary", "Primary Color", "#1a5aaa"),
   color("secondary", "Secondary Color", "#64748b"),

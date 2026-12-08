@@ -31,10 +31,10 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
 
   return (
     <section className={cn(SHELL, "pt-4 md:pt-6")} {...sfProps}>
-      <div className="grid overflow-hidden rounded-[28px] bg-primary text-primary-foreground lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <div className="flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:py-14 lg:px-14 lg:py-16">
+      <div className="grid grid-cols-1 overflow-hidden rounded-[28px] bg-primary text-primary-foreground lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:py-14 lg:px-14 lg:py-16">
           <Eyebrow tone="dark">{store.name}</Eyebrow>
-          <DisplayHeading as="h1" tone="dark" className="text-[2.5rem] leading-[1.05] sm:text-5xl lg:text-[3.5rem]">
+          <DisplayHeading as="h1" tone="dark" className="break-words text-[2.5rem] leading-[1.05] sm:text-5xl lg:text-[3.5rem]">
             {heading}
           </DisplayHeading>
           {subheading ? <p className="max-w-md text-[15px] leading-7 text-pretty text-white/75">{subheading}</p> : null}
@@ -60,15 +60,16 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
           ) : null}
         </div>
 
-        <div className={cn("grid gap-3 p-3 sm:p-4 lg:p-5", tiles.length > 0 ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "grid-cols-1")}>
-          <div className="relative aspect-[3/4] overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto lg:min-h-[28rem]">
-            {heroUrl ? <Image src={heroUrl} alt={alt} fill priority sizes="(min-width: 1024px) 28vw, 60vw" className="object-cover" /> : <ImagePlaceholder className="absolute inset-0" icon={false} deep />}
+        {/* Below desktop the hero picture has the full width and the collection pictures sit in a row under it. */}
+        <div className={cn("grid grid-cols-1 content-start gap-3 p-3 sm:p-4 lg:content-stretch lg:p-5", tiles.length > 0 && "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-[22px] bg-white/5 sm:aspect-[4/3] lg:aspect-auto lg:min-h-[28rem]">
+            {heroUrl ? <Image src={heroUrl} alt={alt} fill priority sizes="(min-width: 1024px) 28vw, 100vw" className="object-cover" /> : <ImagePlaceholder className="absolute inset-0" icon={false} deep />}
           </div>
           {tiles.length > 0 ? (
-            <div className="grid gap-3">
+            <div className={cn("grid gap-3 lg:grid-cols-1", tiles.length > 1 && "grid-cols-2")}>
               {tiles.map((c) => (
-                <div key={c.slug} className="relative aspect-[3/4] overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto">
-                  <Image src={publicImageUrl(c.image_path)!} alt={c.name} fill sizes="(min-width: 1024px) 18vw, 30vw" className="object-cover" />
+                <div key={c.slug} className={cn("relative overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto", tiles.length > 1 ? "aspect-[3/4] sm:aspect-[4/3]" : "aspect-[4/3] sm:aspect-[16/9]")}>
+                  <Image src={publicImageUrl(c.image_path)!} alt={c.name} fill sizes={tiles.length > 1 ? "(min-width: 1024px) 18vw, 50vw" : "(min-width: 1024px) 18vw, 100vw"} className="object-cover" />
                 </div>
               ))}
             </div>

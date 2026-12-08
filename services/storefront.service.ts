@@ -90,17 +90,21 @@ export const getPublicStorefront = cache(async (slug: string): Promise<PublicSto
 });
 
 /**
- * The tab icon URL of a store: the favicon of its PUBLISHED theme (Studio > Brand), or null. Read from the layout endpoint on its own,
- * not through getPublishedDesign, because that returns null for a store without a published page even when a theme is published.
- * Memoized per request, and a failure just means "no favicon" (the platform icon stays); it must never break a page.
+ * The store's PUBLISHED theme settings document, or null. Read from the layout endpoint on its own, not through
+ * getPublishedDesign, because that returns null for a store without a published page even when a theme is published.
+ * Memoized per request, so a layout and its page share one read. A failure is null: the metadata that depends on it then
+ * keeps its defaults (platform icon, indexable, no sharing picture) and never breaks a page.
  */
-export const getStorefrontFavicon = cache(async (slug: string): Promise<string | null> => {
+export const getPublishedTheme = cache(async (slug: string): Promise<Record<string, unknown> | null> => {
   try {
-    return faviconUrlFromTheme((await getPublicLayoutApi(slug, "index")).theme);
+    return (await getPublicLayoutApi(slug, "index")).theme ?? null;
   } catch {
     return null;
   }
 });
+
+/** The tab icon URL of a store: the favicon of its published theme (Studio > Brand), or null. */
+export const getStorefrontFavicon = cache(async (slug: string): Promise<string | null> => faviconUrlFromTheme(await getPublishedTheme(slug)));
 
 /** What the engine renders for a store: its published page, theme and groups, plus its collections. */
 export type PublishedDesign = {

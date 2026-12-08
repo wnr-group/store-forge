@@ -141,7 +141,7 @@ describe("header settings in the editor", () => {
   });
 });
 
-describe.each(Object.entries(THEMES))("%s header logo", (_name, theme) => {
+describe.each(Object.entries(THEMES))("%s header logo", (name, theme) => {
   it("shows the store name as the wordmark for a text logo, with the merchant's choices applied", () => {
     const out = html(theme, { logoType: "text", logoText: "Apex Atelier", logoFont: "jost", logoWeight: "600", logoCase: "uppercase", logoTint: "custom", logoColor: "#112233" });
     expect(out).toContain("Apex Atelier");
@@ -187,6 +187,7 @@ describe.each(Object.entries(THEMES))("%s header logo", (_name, theme) => {
   it("renders a header from before the logo settings existed exactly as an image logo", () => {
     const out = html(theme, { logoImage: { path: "https://cdn.example.com/logo.png" }, logoWidth: 120 });
     expect(out).toContain("https://cdn.example.com/logo.png");
-    expect(out).toContain("max-width:120px");
+    // The chosen width. The Boutique header also caps it at the room it has beside its icons.
+    expect(out).toContain(name === "boutique" ? "max-width:min(100%, 120px)" : "max-width:120px");
   });
 });

@@ -27,10 +27,21 @@ export function BoutiqueImageWithText({ node, context, sectionId }: SectionProps
   const buttonIds = ids.filter((id) => blocks[id].type === "button");
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
-  const cols = width === "small" ? "lg:grid-cols-[2fr_3fr]" : width === "large" ? "lg:grid-cols-[3fr_2fr]" : "lg:grid-cols-2";
+  // A plain 4:5 picture is tall, so it is kept from dominating the page: small is at most 22rem wide at every screen size and
+  // medium takes a little less than half. The picture is ordered, not the columns, so with the image on the right a plain
+  // section's columns are mirrored to keep each width with the picture.
+  const plainSmall = !panel && width === "small";
+  const plainMedium = !panel && width !== "small" && width !== "large";
+  const cols = panel
+    ? width === "small" ? "lg:grid-cols-[2fr_3fr]" : width === "large" ? "lg:grid-cols-[3fr_2fr]" : "lg:grid-cols-2"
+    : width === "small"
+      ? imageRight ? "lg:grid-cols-[minmax(0,1fr)_min(30%,22rem)]" : "lg:grid-cols-[min(30%,22rem)_minmax(0,1fr)]"
+      : width === "large"
+        ? imageRight ? "lg:grid-cols-[2fr_3fr]" : "lg:grid-cols-[3fr_2fr]"
+        : imageRight ? "lg:grid-cols-[6fr_5fr]" : "lg:grid-cols-[5fr_6fr]";
 
   const picture = (
-    <div className={cn("relative overflow-hidden bg-muted", panel ? "aspect-[4/3] rounded-[22px] lg:aspect-auto lg:min-h-[30rem]" : "aspect-[4/5] rounded-[28px]")}>
+    <div className={cn("relative overflow-hidden bg-muted", panel ? "aspect-[4/3] rounded-[22px] lg:aspect-auto lg:min-h-[30rem]" : "aspect-[4/5] rounded-[28px]", plainSmall && "w-full max-w-[22rem] lg:max-w-none", plainMedium && "mx-auto w-full max-w-[34rem] lg:max-w-none")}>
       {url ? <Image src={url} alt={alt} fill sizes="(min-width: 1024px) 45vw, 100vw" className="object-cover" /> : <ImagePlaceholder className="absolute inset-0" icon={false} deep={panel} />}
     </div>
   );

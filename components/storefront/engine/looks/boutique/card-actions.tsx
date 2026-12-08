@@ -45,7 +45,7 @@ export function CardActions({ product, href, aspect = "aspect-[3/4]", inset = "i
           onClick={toggleSaved}
           aria-pressed={saved}
           aria-label={saved ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
-          className="pointer-events-auto absolute right-3 top-3 flex size-9 items-center justify-center rounded-full bg-white/90 text-foreground transition-colors duration-200 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          className="pointer-events-auto absolute right-3 top-3 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-1 flex size-9 items-center justify-center rounded-full bg-white/90 text-foreground transition-colors duration-200 hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <Heart className={cn("size-[17px] transition-colors", saved && "fill-primary text-primary")} strokeWidth={1.5} aria-hidden />
         </button>

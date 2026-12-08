@@ -76,6 +76,7 @@ export function AccountMenu({ storeSlug, className }: { storeSlug: string; class
 
       {open ? (
         <div
+          data-sf-overlay=""
           role="menu"
           aria-label="Account"
           className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100svh-5.5rem)] origin-top overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-72 sm:origin-top-right animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 overflow-hidden rounded-md border border-border bg-white shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)] duration-150"

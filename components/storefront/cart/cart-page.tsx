@@ -122,7 +122,7 @@ export function CartPageSection({ context, sectionId }: SectionProps) {
                       {line.quantity > 1 ? <p className={cn("mt-1 text-[14px]", MUTED)}>{formatBagPrice(line.unitPriceMinor, currency)} each</p> : null}
                       <div className="mt-auto flex items-center gap-6 pt-5">
                         <QtyStepper value={line.quantity} onChange={(n) => cart.setQuantity(line.key, n)} label={line.name} />
-                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className={cn("text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", MUTED)}>
+                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className={cn("sf-hit text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", MUTED)}>
                           Remove
                         </button>
                       </div>

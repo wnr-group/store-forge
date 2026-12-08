@@ -5,7 +5,8 @@ import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { CATEGORY_LABELS } from "@/components/storefront/engine/sections/category-browser";
 import { categoriesDocument } from "@/lib/storefront/documents";
-import { getCategoryIndexPage } from "@/services/storefront.service";
+import { shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
+import { getCategoryIndexPage, getPublishedTheme } from "@/services/storefront.service";
 
 /**
  * The store's category index: its top-level categories, each leading down its own branch. Only for a store that switched category
@@ -22,7 +23,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const page = await getCategoryIndexPage(slug);
   if (!page) return contentPageMetadata(slug, PAGE_SLUG);
-  return { title: `${CATEGORY_LABELS.index} | ${page.store.name}` };
+  const title = CATEGORY_LABELS.index;
+  return { title, ...shareMetadata({ title: `${title} | ${page.store.name}`, description: page.store.description, siteName: page.store.name, image: shareImageFromTheme(await getPublishedTheme(slug)) }) };
 }
 
 export default async function CategoriesPage({ params }: Params) {

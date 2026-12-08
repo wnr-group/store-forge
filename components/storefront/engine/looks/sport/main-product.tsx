@@ -110,7 +110,7 @@ export function SportMainProduct({ node, context, sectionId }: SectionProps) {
 
       {/* Phones: the buy panel sits below the gallery, so keep the call to action in reach. */}
       {product && !soldOut ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
+        <div data-sf-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
           <span className="min-w-0 truncate text-[15px] font-bold text-primary">{formatBagPrice(matched?.price_minor ?? product.price_minor, currency)}</span>
           <a href="#buy" className="inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground">Buy now</a>
         </div>

@@ -24,6 +24,7 @@ import {
 } from "@/lib/api/endpoints/theme-api";
 import { getPublicCollectionApi, getPublicCollectionsApi, getPublicProductApi, getStorefrontApi } from "@/lib/api/endpoints/public-api";
 import { requireActiveTenant } from "@/lib/tenant/context";
+import { applyThemeError } from "@/lib/themes/apply-error";
 import { toProductResource } from "@/services/storefront.service";
 import type { PreviewStoreData, ThemeIndustry } from "@/lib/themes/types";
 
@@ -52,7 +53,11 @@ export async function getCurrentTheme() {
 
 export async function applyTheme(slug: string) {
   const { tenant } = await requireActiveTenant("store:manage");
-  return applyThemeApi(tenant.id, slug);
+  try {
+    return await applyThemeApi(tenant.id, slug);
+  } catch (error) {
+    throw applyThemeError(error);
+  }
 }
 
 export async function listTemplates() {

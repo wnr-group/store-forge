@@ -257,6 +257,7 @@ function Empty({ title, text }: { title: string; text: string }) {
 
 /** What each group says about itself, under its heading (only where a setting is used in more than one place). */
 const GROUP_NOTES: Record<string, string> = {
+  brand: "Your favicon, sharing image, WhatsApp and search engine settings stay when you switch theme. Publish to show changes on your live store.",
   productCards: "Store-wide words. The Empty cart title applies to both the cart page and the cart drawer, and the Add to bag label to all product cards and the product detail page.",
 };
 

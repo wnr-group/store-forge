@@ -73,7 +73,7 @@ function CartDrawer({ theme }: { theme?: unknown }) {
       <div ref={panel} {...themeTarget} role="dialog" aria-modal="true" aria-label={`Your bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}`} className="absolute inset-y-0 right-0 flex w-full max-w-[26rem] flex-col overflow-hidden rounded-l-[var(--pg-panel-radius,0px)] bg-white text-foreground shadow-[0_0_60px_rgba(31,28,25,0.08)] animate-in slide-in-from-right duration-300 motion-reduce:animate-none">
         <div className="flex h-[63px] shrink-0 items-center justify-between border-b border-border px-6">
           <h2 className={cn(LABEL, "text-foreground")}>Your bag ({cart.count})</h2>
-          <button ref={closeButton} type="button" onClick={closeDrawer} aria-label="Close bag" className="-mr-2 flex size-9 items-center justify-center text-[color:var(--sf-color-muted)] transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          <button ref={closeButton} type="button" onClick={closeDrawer} aria-label="Close bag" className="sf-hit -mr-2 flex size-9 items-center justify-center text-[color:var(--sf-color-muted)] transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
             <X className="size-4" strokeWidth={1.5} aria-hidden />
           </button>
         </div>
@@ -107,7 +107,7 @@ function CartDrawer({ theme }: { theme?: unknown }) {
                       {line.variantTitle ? <p className="mt-1 text-[14px] text-[color:var(--sf-color-muted)]">{line.variantTitle}</p> : null}
                       <div className="mt-auto flex items-center justify-between pt-3">
                         <QtyStepper value={line.quantity} onChange={(n) => cart.setQuantity(line.key, n)} label={line.name} />
-                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className="text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] text-[color:var(--sf-color-muted)] transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className="sf-hit text-[13px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] text-[color:var(--sf-color-muted)] transition-colors hover:text-foreground hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                           Remove
                         </button>
                       </div>
@@ -163,7 +163,7 @@ function CartToast({ theme }: { theme?: unknown }) {
     <div role="status" style={pageStyle(theme)} className="fixed bottom-6 left-4 z-[70] flex rounded-[var(--pg-panel-radius,0px)] max-w-[calc(100vw-2rem)] items-center gap-3 border border-border bg-white py-2.5 pl-4 pr-3 text-[15px] text-foreground shadow-[0_0_60px_rgba(31,28,25,0.08)] animate-in fade-in slide-in-from-bottom-2 duration-300 sm:left-8">
       <Check className="size-3.5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0">{toast.message}</span>
-      <button type="button" onClick={dismissToast} aria-label="Dismiss" className="ml-1 flex size-6 shrink-0 items-center justify-center text-[color:var(--sf-color-muted)] hover:text-foreground">
+      <button type="button" onClick={dismissToast} aria-label="Dismiss" className="sf-hit ml-1 flex size-6 shrink-0 items-center justify-center text-[color:var(--sf-color-muted)] hover:text-foreground">
         <X className="size-3.5" strokeWidth={1.5} aria-hidden />
       </button>
     </div>

@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const svc = { index: vi.fn(), page: vi.fn() };
-vi.mock("@/services/storefront.service", () => ({ getCategoryIndexPage: (...a: unknown[]) => svc.index(...a), getCategoryPage: (...a: unknown[]) => svc.page(...a) }));
+vi.mock("@/services/storefront.service", () => ({ getCategoryIndexPage: (...a: unknown[]) => svc.index(...a), getCategoryPage: (...a: unknown[]) => svc.page(...a), getPublishedTheme: async () => null }));
 const content = { view: vi.fn<(props: unknown) => null>(() => null), meta: vi.fn<(slug: string, pageSlug: string) => Promise<{ title: string }>>(async () => ({ title: "From the content page" })) };
 vi.mock("@/components/storefront/content-page", () => ({ ContentPageView: (p: unknown) => content.view(p), contentPageMetadata: (slug: string, pageSlug: string) => content.meta(slug, pageSlug) }));
 vi.mock("@/components/storefront/published-view", () => ({ PublishedView: () => null }));
@@ -40,7 +40,7 @@ describe("/categories", () => {
     const el = (await Page(params({ slug: "acme" }))) as { props: { document: { order: string[]; sections: Record<string, { type: string }> }; resource: unknown } };
     expect(Object.values(el.props.document.sections).map((s) => s.type)).toEqual(["category-browser"]);
     expect(el.props.resource).toEqual({ kind: "category-index", children: [] });
-    expect((await generateMetadata(params({ slug: "acme" }))).title).toBe("Categories | Store");
+    expect((await generateMetadata(params({ slug: "acme" }))).title).toBe("Categories");
     expect(content.view).not.toHaveBeenCalled();
   });
 
@@ -73,7 +73,7 @@ describe("/categories/[categorySlug]", () => {
     svc.page.mockResolvedValue({ store, frame, resource: resource(2, 2) });
     const { default: Page, generateMetadata } = await import("@/app/s/[slug]/categories/[categorySlug]/page");
     expect(types(await Page(params({ slug: "acme", categorySlug: "one" })))).toEqual(["category-browser", "product-grid"]);
-    expect(await generateMetadata(params({ slug: "acme", categorySlug: "one" }))).toEqual({ title: "One | Store", description: "Text" });
+    expect(await generateMetadata(params({ slug: "acme", categorySlug: "one" }))).toEqual({ title: "One", description: "Text", openGraph: { title: "One | Store", description: "Text", siteName: "Store", type: "website" } });
     expect(svc.page).toHaveBeenCalledWith("acme", "one");
   });
 

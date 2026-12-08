@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { TrackViewItem } from "@/components/storefront/tracking/track-view-item";
+import { catalogImageUrl, shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
 import type { TemplateDocument } from "@/lib/templates/document";
-import { getPublishedProductPage } from "@/services/storefront.service";
+import { getPublishedProductPage, getPublishedTheme } from "@/services/storefront.service";
 
 /** A product page of the store, drawn by the store's published product design. Unknown or inactive products are a 404. */
 
@@ -14,7 +15,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug, productSlug } = await params;
   const page = await getPublishedProductPage(slug, productSlug);
   if (!page) return { title: "Product not found" };
-  return { title: `${String(page.resource.name)} | ${page.store.name}`, description: (page.resource.short_description as string | null) ?? undefined };
+  const title = String(page.resource.name);
+  const description = (page.resource.short_description as string | null) ?? undefined;
+  const image = catalogImageUrl(page.resource.image_path) ?? shareImageFromTheme(await getPublishedTheme(slug));
+  return { title, description, ...shareMetadata({ title: `${title} | ${page.store.name}`, description: description || page.store.description, siteName: page.store.name, image }) };
 }
 
 export default async function ProductPage({ params }: Params) {
