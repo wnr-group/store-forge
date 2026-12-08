@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { StoreLink as Link } from "@/components/storefront/store-link";
+import { wordingOf } from "@/lib/storefront/wording";
 import { cn } from "@/lib/utils";
 import { lookCard, type SectionProps } from "../engine/looks";
 import { SHELL } from "../engine/looks/boutique/shell";
@@ -16,6 +17,7 @@ const MUTED = "text-[color:var(--sf-color-muted)]";
  * store's live products, so a deleted product disappears and prices and availability are current.
  */
 export function WishlistPageSection({ context, sectionId }: SectionProps) {
+  const wording = wordingOf(context.theme);
   const wishlist = useOptionalWishlist();
   const [notice, setNotice] = useState<string | null>(null);
   const isPreview = context.mode === "preview" || context.mode === "editor";
@@ -87,9 +89,9 @@ export function WishlistPageSection({ context, sectionId }: SectionProps) {
       ) : products.length === 0 ? (
         <div className="flex flex-col items-start gap-6 py-16 md:py-24">
           <p className="text-[1.75rem] leading-tight md:text-[2.25rem]" style={DISPLAY}>
-            Nothing saved yet
+            {wording.emptyWishlistTitle}
           </p>
-          <p className={cn("max-w-md text-[15px] leading-7", MUTED)}>Tap the heart on any piece to keep it here, saved in this browser for this store.</p>
+          <p className={cn("max-w-md text-[15px] leading-7", MUTED)}>{wording.emptyWishlistMessage}</p>
           <Link href="/products" className="inline-flex h-12 items-center rounded-full bg-primary px-7 text-[14px] font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-hover,var(--primary))]">
             Continue shopping
           </Link>

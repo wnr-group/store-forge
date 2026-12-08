@@ -14,6 +14,7 @@ import { INDIAN_STATE_NAMES } from "@/lib/checkout/states";
 import { clearCartKey, getCartKey, takePrefill } from "@/lib/checkout/cart-key";
 import { newIdempotencyKey, rememberOrder } from "@/lib/checkout/my-orders";
 import { publicImageUrl } from "@/lib/storage/paths";
+import { wordingOf } from "@/lib/storefront/wording";
 import { addressSchema, customerSchema, PHONE_PATTERN, PINCODE_PATTERN } from "@/lib/validations/checkout";
 import { Lock, ShieldCheck, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -78,6 +79,7 @@ const issuesOf = (details: unknown): CheckoutIssue[] => {
  * database. Placing the order sends only what the shopper chose; Razorpay payment is verified by the server.
  */
 export function CheckoutPageSection({ context, sectionId }: SectionProps) {
+  const wording = wordingOf(context.theme);
   const cart = useOptionalCart();
   const router = useRouter();
   const href = useStoreHref();
@@ -407,7 +409,7 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
       ) : !hasLines ? (
         <div className="flex flex-col items-start gap-6 py-16 md:py-24">
           <p className="text-[1.75rem] leading-tight md:text-[2.25rem]" style={{ fontFamily: "var(--sf-font-heading)" }}>
-            Your bag is empty
+            {wording.emptyCartTitle}
           </p>
           <Link href="/products" className="inline-flex h-12 items-center rounded-[var(--pg-btn-radius,9999px)] bg-primary px-7 text-[16px] font-medium text-primary-foreground">
             Continue shopping
