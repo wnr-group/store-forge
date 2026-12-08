@@ -44,6 +44,7 @@ import {
 } from "@/lib/themes/editor/state";
 import { copyNode, clipboard, pasteNode, styleClipboard } from "@/lib/themes/editor/clipboard";
 import { saveToLibrary } from "@/lib/themes/editor/library";
+import { ImagesDialog, type ImageSlot } from "./images-dialog";
 import { isLocked, LOCKED_MESSAGE, withoutLocks } from "@/lib/editor/lock";
 import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
 import { parentOf, planDrop } from "@/lib/themes/editor/drop";
@@ -1076,6 +1077,35 @@ export function EditorShell({ init }: { init: EditorInit }) {
     : null;
   const pickedCollection = pickedCard?.collection ? (preview.collections.find((c) => c.id === pickedCard.collection) ?? null) : null;
   const cardKind = pickedSection ? cardKindOf(pickedSection.type) : null;
+  const [imagesOpen, setImagesOpen] = useState(false);
+  // The pictures of the selected element: each of its image settings (a video slot is not a picture).
+  const imageSlots: ImageSlot[] = (() => {
+    if (!selectedSectionId) return [];
+    const docOf = state.docs[selectedDocId ?? state.pageId]?.document as unknown as TemplateDocument | undefined;
+    const section = docOf?.sections?.[selectedSectionId];
+    if (!docOf || !section) return [];
+    const node = selectedBlockId ? findTreeNode(docOf, selectedBlockId)?.node : section;
+    if (!node) return [];
+    const descriptors = (selectedBlockId ? registry.blocks[node.type] : registry.sections[node.type])?.settings ?? [];
+    return descriptors.filter((d) => d.type === "image" && d.id !== "video").map((d) => ({ descriptor: d, value: node.settings?.[d.id] }));
+  })();
+  // The pictures of the product page and of a collection banner are the product's and the collection's own, not a setting of the
+  // section: from the preview they open the same editor as a card's picture, which uploads, replaces and removes them.
+  const entityPictures: { label: string; open: () => void } | null = (() => {
+    if (!selectedSectionId || selectedBlockId || previewMode !== "store" || !init.canManage) return null;
+    const docOf = state.docs[selectedDocId ?? state.pageId]?.document as unknown as TemplateDocument | undefined;
+    const type = docOf?.sections?.[selectedSectionId]?.type;
+    if (type === "main-product") {
+      const p = target.productResource as { slug?: string; name?: string } | undefined;
+      return p?.slug ? { label: "Product pictures", open: () => setEditingProduct({ product: { slug: p.slug!, name: p.name ?? "" }, field: "image" }) } : null;
+    }
+    if (type === "collection-banner") {
+      const c = target.collectionResource as { id?: string; name?: string } | undefined;
+      return c?.id ? { label: "Collection picture", open: () => setEditingCollection({ collection: { id: c.id!, name: c.name ?? "" }, field: "image" }) } : null;
+    }
+    return null;
+  })();
+  const hasPicture = (v: unknown) => Boolean(v && typeof v === "object" && ((v as { path?: unknown }).path || (v as { asset?: unknown }).asset));
   const copied = useSyncExternalStore(clipboard.subscribe, clipboard.get, () => null);
   const copiedStyle = useSyncExternalStore(styleClipboard.subscribe, styleClipboard.get, () => null);
   // What the selected section or element can do from the preview: move (drag or step), duplicate, copy, paste, styles, lock, hide and remove.
@@ -1102,6 +1132,10 @@ export function EditorShell({ init }: { init: EditorInit }) {
       // A shared part (the header, the footer) is one section for the whole store: its elements move, but it is not duplicated or removed.
       global: pageId !== state.pageId && !blockId,
       locked: lockedIn(state, pageId, id),
+      // `has: false` keeps the one-click "Remove picture" for pictures that live in a setting: a product's photos are taken out in its editor.
+      images: entityPictures ? [{ key: "__entity", label: entityPictures.label, has: false }] : imageSlots.map((s) => ({ key: s.descriptor.id, label: s.descriptor.label, has: hasPicture(s.value) })),
+      onOpenImages: () => (entityPictures ? entityPictures.open() : setImagesOpen(true)),
+      onRemoveImage: (key) => edit((s) => setSetting(s, pageId, selectedSectionId, blockId ?? undefined, key, undefined)),
       lockedOwn: isLocked(blockId ? findTreeNode(pageDoc, blockId)?.node : section),
       canPaste: Boolean(copied),
       canPasteStyle: Boolean(copiedStyle),
@@ -1484,6 +1518,14 @@ export function EditorShell({ init }: { init: EditorInit }) {
           </div>
         </DialogContent>
       </Dialog>
+
+      <ImagesDialog
+        open={imagesOpen && Boolean(selectedSectionId)}
+        onClose={() => setImagesOpen(false)}
+        slots={imageSlots}
+        disabled={!canEdit}
+        onChange={(key, value) => edit((s) => setSetting(s, selectedDocId ?? state.pageId, selectedSectionId!, selectedBlockId ?? undefined, key, value))}
+      />
 
       <DeploymentDialog
         open={deploymentOpen !== null}

@@ -280,6 +280,12 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
   /** Double-click on text: edit it right there. Enter keeps it, Escape puts the old words back. */
   const handleDoubleClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
+    // Double-click on a picture of the selected element: open its upload control.
+    if (target.closest("img") && elementTools && elementTools.images.length > 0 && !elementTools.disabled && !elementTools.locked) {
+      event.preventDefault();
+      elementTools.onOpenImages();
+      return;
+    }
     if (!onEditText || target.closest("[data-sf-inline-editing], [data-sf-locked]")) return;
     const node = textNodeUnderPointer(event, target);
     const element = node?.parentElement;

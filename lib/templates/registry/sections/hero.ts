@@ -94,5 +94,19 @@ export const heroSection: SectionDefinition = {
       default: null,
       help: "Upload your own picture. Wide pictures at least 1600 px across work best.",
     },
+    {
+      id: "image2",
+      type: "image",
+      label: "Second picture",
+      default: null,
+      help: "For themes with a picture panel beside the heading (such as Maison): the first small picture. Leave it empty to show a collection's picture instead.",
+    },
+    {
+      id: "image3",
+      type: "image",
+      label: "Third picture",
+      default: null,
+      help: "The second small picture of that panel. Leave it empty to show a collection's picture instead.",
+    },
   ],
 };

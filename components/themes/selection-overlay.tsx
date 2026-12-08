@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, Lock, Paintbrush, Trash2, Unlock } from "lucide-react";
+import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, ImageOff, ImagePlus, Lock, Paintbrush, Trash2, Unlock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Placement } from "@/lib/themes/editor/drop";
 
@@ -51,6 +51,12 @@ export type ElementTools = {
   canPasteStyle: boolean;
   onPaste: () => void;
   onToggleLock: () => void;
+  /** The pictures the element holds (its image settings), and whether each has one. Empty when it holds none. */
+  images: { key: string; label: string; has: boolean }[];
+  /** Opens the upload control for the element's pictures. */
+  onOpenImages: () => void;
+  /** Takes the picture out of one of its image settings. */
+  onRemoveImage: (key: string) => void;
   onCopyStyle: () => void;
   onPasteStyle: () => void;
   /** The element can be sized (its style has a maximum width and a minimum height): resize handles show on it. */
@@ -310,6 +316,8 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
         <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
           <GripVertical {...ic} />
         </button>
+        {tools.images.length > 0 ? button(tools.images.length > 1 ? "Change pictures" : "Change picture", tools.onOpenImages, <ImagePlus {...ic} />, { off: tools.locked }) : null}
+        {tools.images.length === 1 && tools.images[0].has ? button("Remove picture", () => tools.onRemoveImage(tools.images[0].key), <ImageOff {...ic} />, { danger: true, off: tools.locked }) : null}
         {button("Move up", () => tools.onStep(-1), <ArrowUp {...ic} />, { off: !tools.canUp || tools.locked })}
         {button("Move down", () => tools.onStep(1), <ArrowDown {...ic} />, { off: !tools.canDown || tools.locked })}
         {button("Duplicate", tools.onDuplicate, <Copy {...ic} />, { off: tools.global })}
@@ -405,6 +413,8 @@ function ContextMenu({ at, tools, frame, layer, onClose, u }: { at: { x: number;
   if (!origin) return null;
   const ic = { size: 14, "aria-hidden": true } as const;
   const items: { label: string; icon: React.ReactNode; run: () => void; off?: boolean; danger?: boolean; divider?: boolean }[] = [
+    ...(tools.images.length > 0 ? [{ label: tools.images.length > 1 ? "Change pictures\u2026" : "Change picture\u2026", icon: <ImagePlus {...ic} />, run: tools.onOpenImages, off: tools.locked }] : []),
+    ...(tools.images.length === 1 && tools.images[0].has ? [{ label: "Remove picture", icon: <ImageOff {...ic} />, run: () => tools.onRemoveImage(tools.images[0].key), danger: true, off: tools.locked }] : []),
     { label: "Move up", icon: <ArrowUp {...ic} />, run: () => tools.onStep(-1), off: !tools.canUp || tools.locked },
     { label: "Move down", icon: <ArrowDown {...ic} />, run: () => tools.onStep(1), off: !tools.canDown || tools.locked },
     { label: "Duplicate", icon: <Copy {...ic} />, run: tools.onDuplicate, off: tools.global, divider: true },
