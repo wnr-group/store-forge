@@ -51,7 +51,8 @@ export default async function DashboardPage() {
   }
   const showAnalytics = canViewOrders(active);
   const data = showAnalytics ? await getAnalytics(30) : null;
-  const storeUrl = storefrontUrl(store.slug, root, active.tenant.publicId);
+  // Without a wildcard root domain (a single Vercel address) the store is served under /s/{slug}: the same fallback the Themes page uses.
+  const storeUrl = storefrontUrl(store.slug, root, active.tenant.publicId) ?? `/s/${store.slug}`;
   // What is live (the published design, never the draft). A failure here only hides the details; it never breaks the overview.
   const [templates, design, previewData, releases] = await Promise.all([listTemplates().catch(() => null), getPublishedDesign(store.slug).catch(() => null), getPreviewStoreData().catch(() => null), getReleases().catch(() => null)]);
   // The version of the whole theme that is live (the newest). An API without version history falls back to the home page's own version.
