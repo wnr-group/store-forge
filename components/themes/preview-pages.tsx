@@ -53,12 +53,14 @@ export function NavigablePreview({ docs, theme, groups, data, device = "desktop"
     (href: string) => {
       const hash = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
       if (href.startsWith("#")) return scrollToAnchor(hash);
-      const next = routeOf(href);
+      const found0 = routeOf(href);
+      // Most themes write their Shop link as "/#products". A preview opens the shop page for it, so the link visibly goes somewhere.
+      const next: StoreRoute | null = found0?.page === "home" && hash === "products" ? { page: "products" } : found0;
       if (!next) {
         if (href && !href.startsWith("mailto:") && !href.startsWith("tel:")) toast.message(missMessage(href));
         return;
       }
-      // A link to the page already open (the Shop link of a theme is "/#products") stays on it and scrolls.
+      // A link to the page already open stays on it (and scrolls to the part it names).
       const here = route ?? HOME;
       if (next.page === "home" && here.page === "home" && route !== null) return scrollToAnchor(hash);
       const found = viewForRoute(next, docs, theme, data, shape);
@@ -66,7 +68,7 @@ export function NavigablePreview({ docs, theme, groups, data, device = "desktop"
       setTrail((t) => [...t.slice(-19), route]);
       setRoute(next);
       moved.current = true;
-      scrollToAnchor(hash);
+      scrollToAnchor(next === found0 ? hash : "");
     },
     [docs, theme, data, shape, route, scrollToAnchor],
   );
