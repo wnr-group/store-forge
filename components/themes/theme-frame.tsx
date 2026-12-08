@@ -201,7 +201,13 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     // Nothing in a preview may navigate away or submit.
     if (target.closest("a, button, form, input, select, textarea, summary")) event.preventDefault();
     if (target.closest("[data-sf-inline-editing]")) return;
-    if (!editing || !onSelect) return;
+    // A plain preview follows links when its owner handles them (a theme preview walked page by page); nothing is selected.
+    if (!editing) {
+      const href = target.closest("a")?.getAttribute("href");
+      if (href && onNavigate) onNavigate(href);
+      return;
+    }
+    if (!onSelect) return;
     // Inspector off: browse like the live store. Links open their page; buttons do what they do; nothing is selected.
     if (!inspector) {
       const href = target.closest("a")?.getAttribute("href");

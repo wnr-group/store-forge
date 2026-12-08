@@ -67,6 +67,7 @@ import { QuickCreate, type CreateKind } from "./quick-create";
 import { VersionsSheet } from "./versions-sheet";
 import { PreviewModeNote, PreviewModeSwitch } from "../preview-mode-switch";
 import type { CardTools } from "../selection-overlay";
+import { NavigablePreview } from "../preview-pages";
 import { ThemeFrame, type ClickTarget, type Device } from "../theme-frame";
 
 const registry = getRegistry();
@@ -1040,6 +1041,14 @@ export function EditorShell({ init }: { init: EditorInit }) {
     () => (virtualPage === "content" ? withPageContent(page.document as unknown as TemplateDocument, target.contentPage) : (page.document as unknown as TemplateDocument)),
     [virtualPage, page.document, target.contentPage],
   );
+  // The pages a click on a link opens in the draft preview: the theme's own, with the changes made so far.
+  const previewDocs = useMemo(() => {
+    const of = (kind: ThemeKind) => {
+      const id = init.pages.find((p) => p.kind === kind)?.id;
+      return id && state.docs[id] ? (state.docs[id].document as unknown as TemplateDocument) : undefined;
+    };
+    return { index: of("index"), product: of("product"), collection: of("collection") };
+  }, [init.pages, state.docs]);
   // The picked product as the storefront renders it, carrying the settings being edited (the draft), so the preview shows them at once.
   const currentEntry = previewProduct.productId ? (presStore.entries[previewProduct.productId] ?? null) : null;
   const productResource =
@@ -1326,7 +1335,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-auto bg-muted/60 p-4">
             <div className={cn("mx-auto overflow-hidden rounded-md border bg-white shadow-sm", device === "desktop" ? "w-full" : device === "tablet" ? "w-[820px] max-w-full" : "w-[390px] max-w-full")}>
-              <ThemeFrame document={frameDocument} device={device} mode="preview" {...frameProps} />
+              <NavigablePreview docs={previewDocs} start={{ document: frameDocument, resource: frameProps.resource, label: virtualPage ? PAGE_LABELS[virtualPage as keyof typeof PAGE_LABELS] ?? "Page" : "This page" }} device={device} theme={frameProps.theme} groups={frameProps.groups} data={frameProps.data} />
             </div>
           </div>
         </DialogContent>

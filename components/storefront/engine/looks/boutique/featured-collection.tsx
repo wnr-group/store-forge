@@ -36,7 +36,7 @@ export function BoutiqueFeaturedCollection({ node, context, sectionId }: Section
   if (products.length === 0 && picked && !isPreview) return null;
 
   return (
-    <section className={cn(dark && "bg-primary text-primary-foreground")} {...sfProps}>
+    <section id={dark ? undefined : "products"} className={cn(dark && "bg-primary text-primary-foreground")} {...sfProps}>
       <div className={cn(SHELL, dark ? "py-14 md:py-16" : SECTION_Y)}>
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 md:mb-10">
           <div className="space-y-3">

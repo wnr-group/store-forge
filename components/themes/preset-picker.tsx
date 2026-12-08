@@ -20,6 +20,7 @@ import type { ThemePreset, ThemeSummary } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
 import { DEVICES, presetGroups } from "./preview-shared";
 import { PreviewLoader, useImagesReady } from "./preview-loader";
+import { NavigablePreview } from "./preview-pages";
 import { ThemeFrame, type Device } from "./theme-frame";
 
 type Props = { theme: ThemeSummary; canManage: boolean; data: PreviewData };
@@ -158,6 +159,8 @@ function PresetPreviewDialog({ preset, themeDetail, data, canManage, applying, o
   const doc = useMemo(() => (preset ? withSectionColors(themeDetail?.documents.index as unknown as TemplateDocument | undefined, "index", preset.sectionColors) : undefined), [themeDetail, preset]);
   const styled = useMemo(() => (preset ? withPresetTokens(themeDetail?.documents.theme_settings, preset.tokens) : null), [themeDetail, preset]);
   const groups = useMemo(() => (preset && themeDetail ? presetGroups(themeDetail.documents, preset.sectionColors) : undefined), [themeDetail, preset]);
+  // Every page a link can open carries the preset's colours, as the home page does.
+  const docs = useMemo(() => ({ index: doc, product: preset ? withSectionColors(themeDetail?.documents.product as unknown as TemplateDocument | undefined, "product", preset.sectionColors) : undefined, collection: preset ? withSectionColors(themeDetail?.documents.collection as unknown as TemplateDocument | undefined, "collection", preset.sectionColors) : undefined }), [themeDetail, preset, doc]);
   const [imagesRef, imagesReady] = useImagesReady(Boolean(doc && preset), 9000);
   return (
     <Dialog open={preset !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -187,7 +190,7 @@ function PresetPreviewDialog({ preset, themeDetail, data, canManage, applying, o
           {doc && styled && themeDetail ? (
             <div className={cn("relative mx-auto overflow-hidden rounded-md border bg-white shadow-sm", device === "desktop" ? "w-full" : device === "tablet" ? "w-[820px] max-w-full" : "w-[390px] max-w-full")}>
               <div ref={imagesRef}>
-                <ThemeFrame document={doc} theme={styled} groups={groups} data={data} device={device} />
+                <NavigablePreview docs={docs} theme={styled} groups={groups} data={data} device={device} />
               </div>
               <PreviewLoader ready={imagesReady} />
             </div>
