@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, G
 import { useEffect, useRef, useState } from "react";
 import type { Placement } from "@/lib/themes/editor/drop";
 
-export type Pick = { sectionId: string; blockId?: string };
+export type Pick = { sectionId: string; blockId?: string; /** A part of a header (logo, search, account, cart, wishlist). */ part?: string };
 type Box = { top: number; left: number; width: number; height: number };
 
 /**
@@ -74,6 +74,17 @@ const BLUE = "#2563eb";
 
 function elementFor(frame: HTMLElement, pick: Pick | null): HTMLElement | null {
   if (!pick) return null;
+  if (pick.part) {
+    // A part can be drawn twice (a bar and a phone menu): the one that is on screen.
+    const parts = Array.from(frame.querySelectorAll<HTMLElement>(`[data-sf-section="${CSS.escape(pick.sectionId)}"] [data-sf-part="${CSS.escape(pick.part)}"], [data-sf-part="${CSS.escape(pick.part)}"]`));
+    // A wrapper with no box of its own (it only groups its children) is measured by the first child that has one.
+    for (const el of parts) {
+      if (el.getBoundingClientRect().width > 0) return el;
+      const inner = Array.from(el.querySelectorAll<HTMLElement>("*")).find((c) => c.getBoundingClientRect().width > 0);
+      if (inner) return inner;
+    }
+    return null;
+  }
   const byBlock = pick.blockId ? frame.querySelector<HTMLElement>(`[data-sf-block="${CSS.escape(pick.blockId)}"]`) : null;
   return byBlock ?? frame.querySelector<HTMLElement>(`[data-sf-section="${CSS.escape(pick.sectionId)}"]`);
 }
@@ -94,18 +105,18 @@ export function SelectionOverlay({ frame, selected, hover, labelFor, card, tools
   const [layerWidth, setLayerWidth] = useState(0);
   const cardKey = card ? `${card.sectionId}/${card.index}` : "";
 
-  const selectedKey = selected ? `${selected.sectionId}/${selected.blockId ?? ""}` : "";
-  const hoverKey = hover ? `${hover.sectionId}/${hover.blockId ?? ""}` : "";
+  const selectedKey = selected ? `${selected.sectionId}/${selected.blockId ?? ""}/${selected.part ?? ""}` : "";
+  const hoverKey = hover ? `${hover.sectionId}/${hover.blockId ?? ""}/${hover.part ?? ""}` : "";
 
   useEffect(() => {
     const frameEl = frame.current;
     const layerEl = layer.current;
     if (!frameEl || !layerEl) return;
     const win = frameEl.ownerDocument.defaultView;
-    const [sectionId, blockId] = selectedKey.split("/");
-    const [hoverSection, hoverBlock] = hoverKey.split("/");
-    const sel: Pick | null = selectedKey ? { sectionId, blockId: blockId || undefined } : null;
-    const hov: Pick | null = hoverKey && hoverKey !== selectedKey ? { sectionId: hoverSection, blockId: hoverBlock || undefined } : null;
+    const [sectionId, blockId, part] = selectedKey.split("/");
+    const [hoverSection, hoverBlock, hoverPart] = hoverKey.split("/");
+    const sel: Pick | null = selectedKey ? { sectionId, blockId: blockId || undefined, part: part || undefined } : null;
+    const hov: Pick | null = hoverKey && hoverKey !== selectedKey ? { sectionId: hoverSection, blockId: hoverBlock || undefined, part: hoverPart || undefined } : null;
     const [cardSection, cardIndex] = cardKey.split("/");
 
     const measure = () => {
@@ -315,9 +326,9 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
   return (
     <>
       <div style={{ position: "absolute", top: above ? box.top - 34 * u : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
+        {tools.sectionIds.length > 0 ? <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
           <GripVertical {...ic} />
-        </button>
+        </button> : null}
         {tools.images.length > 0 ? button(tools.images.length > 1 ? "Change pictures" : "Change picture", tools.onOpenImages, <ImagePlus {...ic} />, { off: tools.locked }) : null}
         {tools.images.length === 1 && tools.images[0].has ? button("Remove picture", () => tools.onRemoveImage(tools.images[0].key), <ImageOff {...ic} />, { danger: true, off: tools.locked }) : null}
         {button("Move up", () => tools.onStep(-1), <ArrowUp {...ic} />, { off: !tools.canUp || tools.locked })}
@@ -325,9 +336,9 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
         {button("Duplicate", tools.onDuplicate, <Copy {...ic} />, { off: tools.global })}
         {button("Copy", tools.onCopy, <ClipboardCopy {...ic} />, { off: tools.global })}
         {tools.canHide ? button(tools.hidden ? "Show" : "Hide", tools.onToggleHidden, tools.hidden ? <EyeOff {...ic} /> : <Eye {...ic} />, { off: tools.locked }) : null}
-        <button type="button" aria-pressed={tools.locked} aria-label={tools.locked ? "Unlock" : "Lock"} title={tools.locked && !tools.lockedOwn ? "Locked by the section around it. Unlock that section first." : tools.locked ? "Unlock" : "Lock"} disabled={tools.disabled || (tools.locked && !tools.lockedOwn)} onClick={(e) => { e.stopPropagation(); tools.onToggleLock(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: tools.locked ? "rgba(255,255,255,.28)" : "transparent", color: "#fff", opacity: tools.disabled || (tools.locked && !tools.lockedOwn) ? 0.5 : 1, cursor: tools.disabled || (tools.locked && !tools.lockedOwn) ? "not-allowed" : "pointer" }}>
+        {tools.sectionIds.length > 0 ? (<button type="button" aria-pressed={tools.locked} aria-label={tools.locked ? "Unlock" : "Lock"} title={tools.locked && !tools.lockedOwn ? "Locked by the section around it. Unlock that section first." : tools.locked ? "Unlock" : "Lock"} disabled={tools.disabled || (tools.locked && !tools.lockedOwn)} onClick={(e) => { e.stopPropagation(); tools.onToggleLock(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: tools.locked ? "rgba(255,255,255,.28)" : "transparent", color: "#fff", opacity: tools.disabled || (tools.locked && !tools.lockedOwn) ? 0.5 : 1, cursor: tools.disabled || (tools.locked && !tools.lockedOwn) ? "not-allowed" : "pointer" }}>
           {tools.locked ? <Lock {...ic} /> : <Unlock {...ic} />}
-        </button>
+        </button>) : null}
         {button("Remove", tools.onRemove, <Trash2 {...ic} />, { danger: true, off: tools.locked || tools.global })}
       </div>
       {tools.canResize ? <ResizeHandles box={box} tools={tools} frame={frame} u={u} /> : null}

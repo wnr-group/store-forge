@@ -200,7 +200,7 @@ const HIDE_ON = { never: "", mobile: "max-md:hidden", desktop: "md:hidden" } as 
 export function LogoLink({ logo, className, children, ...rest }: { logo: LogoConfig; className?: string; children: ReactNode } & Omit<ComponentProps<typeof StoreLink>, "href" | "className" | "children">) {
   if (logo.type === "none") return <span aria-hidden />;
   return (
-    <StoreLink href={logo.href} className={cn(className, HIDE_ON[logo.hideOn])} {...rest}>
+    <StoreLink data-sf-part="logo" href={logo.href} className={cn(className, HIDE_ON[logo.hideOn])} {...rest}>
       {children}
     </StoreLink>
   );

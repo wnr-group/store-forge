@@ -8,6 +8,7 @@ import { themeTargetAt, type ThemeTarget } from "@/lib/editor/theme-target";
 import type { TemplateDocument } from "@/lib/templates/document";
 import type { PreviewStoreData } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
+import { isHeaderPart } from "@/lib/editor/parts";
 import { SelectionOverlay, type CardTools, type ElementTools, type Pick, type PressPoint } from "./selection-overlay";
 import { beginInlineEdit, canEditInPlace, textNodeUnderPointer } from "./inline-edit";
 
@@ -15,7 +16,7 @@ export type Device = "desktop" | "tablet" | "mobile";
 export const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
 
 /** `texts`: the text of the clicked element and of its text-bearing ancestors, innermost first. */
-export type ClickTarget = { sectionId: string; blockId?: string; texts?: string[]; image?: string; /** The exact piece of text under the pointer. */ text?: string; /** The product card under the pointer: its position among the cards of the section. */ card?: number; /** The address (slug) of that card's product. */ product?: string; /** The id of that card's collection. */ collection?: string };
+export type ClickTarget = { sectionId: string; blockId?: string; /** A part of a header (logo, search, account, cart, wishlist) the click landed on. */ part?: string; texts?: string[]; image?: string; /** The exact piece of text under the pointer. */ text?: string; /** The product card under the pointer: its position among the cards of the section. */ card?: number; /** The address (slug) of that card's product. */ product?: string; /** The id of that card's collection. */ collection?: string };
 
 /** The text node under the pointer (one word group, as the page draws it), or undefined when the click is not on text. */
 function textUnderPointer(event: React.MouseEvent, target: HTMLElement): string | undefined {
@@ -64,6 +65,8 @@ export type ThemeFrameProps = {
   /** What the selected element can do from the preview (move, duplicate, copy, hide, remove). */
   elementTools?: ElementTools | null;
   selectedSectionId?: string | null;
+  /** The part of a header selected on its own (logo, search, account, cart, wishlist). */
+  selectedPart?: string | null;
   /** The selected block inside that section, outlined instead of the section. */
   selectedBlockId?: string | null;
   /** The name shown on the tag of a selected or hovered element ("Hero", "Heading" ...). */
@@ -138,9 +141,9 @@ function DeviceScreen({ width, height, scale, left, children }: { width: number;
  * space available. Nothing here is a mock-up, so what the merchant sees is what the storefront renders. Links and forms
  * inside never navigate; in editor mode a click selects the section or block under the pointer instead.
  */
-export function ThemeFrame({ document, theme, groups, data, device = "desktop", mode = "preview", cropHeight, onSelect, onThemeTarget, onNavigate, onEditText, onEditBlocked, inspector = true, selectedSectionId, selectedBlockId, labelFor, zoom, resource, cardTools, elementTools, className }: ThemeFrameProps) {
+export function ThemeFrame({ document, theme, groups, data, device = "desktop", mode = "preview", cropHeight, onSelect, onThemeTarget, onNavigate, onEditText, onEditBlocked, inspector = true, selectedSectionId, selectedBlockId, selectedPart, labelFor, zoom, resource, cardTools, elementTools, className }: ThemeFrameProps) {
   const outer = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ sectionId: string; blockId?: string } | null>(null);
+  const [hover, setHover] = useState<{ sectionId: string; blockId?: string; part?: string } | null>(null);
   // The text being edited in place, so a change of mode or a closed preview ends the edit cleanly.
   const endEdit = useRef<(() => void) | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -212,7 +215,7 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
   const editing = mode === "editor";
   const inspecting = editing && inspector;
   // With a product card picked, the card carries the border (and the + bar) instead of the whole section around it.
-  const selected: Pick | null = selectedSectionId && !cardTools ? { sectionId: selectedSectionId, blockId: selectedBlockId ?? undefined } : null;
+  const selected: Pick | null = selectedSectionId && !cardTools ? { sectionId: selectedSectionId, blockId: selectedBlockId ?? undefined, part: selectedPart ?? undefined } : null;
 
   const handleClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
@@ -238,6 +241,12 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const section = target.closest<HTMLElement>("[data-sf-section]");
     if (!section) return;
     const block = target.closest<HTMLElement>("[data-sf-block]");
+    // The logo, search, account, cart or wishlist of a header: selected on its own, not as the whole header.
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    if (!block && isHeaderPart(partKey) && section.contains(target.closest("[data-sf-part]"))) {
+      onSelect({ sectionId: section.dataset.sfSection!, part: partKey, texts: [] });
+      return;
+    }
     const texts: string[] = [];
     // Platform branding (the footer's "Powered by") is not a setting: a click on it selects the section but points at no text.
     if (target.closest("[data-sf-locked]")) {
@@ -262,8 +271,11 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const block = target.closest<HTMLElement>("[data-sf-block]");
     const sectionId = section.dataset.sfSection!;
     const blockId = block?.dataset.sfBlock;
-    press.current = { x: event.clientX, y: event.clientY, target };
-    if (sectionId !== selectedSectionId || (blockId ?? null) !== (selectedBlockId ?? null)) onSelect({ sectionId, blockId, texts: [] });
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    const part = !blockId && isHeaderPart(partKey) ? partKey : undefined;
+    // A part is not dragged (it has a place in its header): pressing it only selects it.
+    press.current = part ? null : { x: event.clientX, y: event.clientY, target };
+    if (sectionId !== selectedSectionId || (blockId ?? null) !== (selectedBlockId ?? null) || (part ?? null) !== (selectedPart ?? null)) onSelect({ sectionId, blockId, part, texts: [] });
   };
 
   /** Right-click: selects what is under the pointer and opens its menu (move, duplicate, copy, paste, styles, lock, remove). */
@@ -309,7 +321,9 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const target = event.target as HTMLElement;
     const section = target.closest<HTMLElement>("[data-sf-section]")?.dataset.sfSection;
     const blockId = target.closest<HTMLElement>("[data-sf-block]")?.dataset.sfBlock;
-    setHover((prev) => (section ? (prev?.sectionId === section && prev.blockId === blockId ? prev : { sectionId: section, blockId }) : prev ? null : prev));
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    const part = !blockId && isHeaderPart(partKey) ? partKey : undefined;
+    setHover((prev) => (section ? (prev?.sectionId === section && prev.blockId === blockId && prev.part === part ? prev : { sectionId: section, blockId, part }) : prev ? null : prev));
   };
 
   // Every frame but a gallery thumbnail is a device screen: its own window of the device's width, so the theme answers with its

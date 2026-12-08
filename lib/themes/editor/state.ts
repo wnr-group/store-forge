@@ -3,6 +3,7 @@ import type { SectionDefinition, SettingDescriptor, ComponentRegistry } from "@/
 import { addNode, duplicateNode, findNode, generateId, moveNode, removeNode } from "@/lib/templates/engine/tree";
 import { whyNotInside } from "@/lib/themes/editor/clipboard";
 import { isLockedAt, LOCKED_SETTING_KEY, withoutLocks } from "@/lib/editor/lock";
+import { PARTS_SETTING_KEY, withoutPartStyle, withPartStyle, type HeaderPartKey } from "@/lib/editor/parts";
 import { isEmptyStyle, readStyle, STYLE_SETTING_KEY, withStyleValue, type StyleDevice, type StyleKey } from "@/lib/editor/style";
 import { readTextOverrides, TEXT_SETTING_KEY, withTextOverride, withTextStyle } from "@/lib/editor/text";
 import type { PartStyleKey } from "@/lib/editor/style";
@@ -26,7 +27,8 @@ export type EditorDoc = {
   saved: string;
 };
 
-export type Selection = { docId: string; sectionId: string; blockId?: string } | { docId: string; theme: true } | null;
+/** `part` names a part of a header (its logo, search, account, cart or wishlist), selected on its own. */
+export type Selection = { docId: string; sectionId: string; blockId?: string; part?: string } | { docId: string; theme: true } | null;
 
 export type EditorState = {
   docs: Record<string, EditorDoc>;
@@ -90,6 +92,20 @@ export function setElementStyle(state: EditorState, docId: string, sectionId: st
   if (!node) return state;
   const next = withStyleValue(readStyle(node.settings), device, key, value);
   return setSetting(state, docId, sectionId, blockId, STYLE_SETTING_KEY, isEmptyStyle(next) ? undefined : next);
+}
+
+/** Sets one style property of one part of a header (`undefined` removes it); the part keeps its own style apart from the header's. */
+export function setPartStyle(state: EditorState, docId: string, sectionId: string, part: HeaderPartKey, device: StyleDevice, key: StyleKey, value: unknown): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PARTS_SETTING_KEY, withPartStyle(section.settings, part, device, key, value));
+}
+
+/** Takes every style off one part of a header. */
+export function resetPartStyle(state: EditorState, docId: string, sectionId: string, part: HeaderPartKey): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PARTS_SETTING_KEY, withoutPartStyle(section.settings, part));
 }
 
 /** Replaces the text `from` with `to` everywhere in a section (`undefined` puts the theme's own text back). */

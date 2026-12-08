@@ -247,6 +247,8 @@ export type CssTarget = {
   textScope: boolean;
   /** A button block: its look (colour, corners, border, size) is applied to the button inside the wrapper, not to the wrapper. */
   control?: boolean;
+  /** A fixed selector (a header part, marked with `data-sf-part`) instead of the `data-sf-ov` attribute of an element. */
+  selector?: string;
 };
 
 function declarations(values: StyleValues, only?: (key: StyleKey) => boolean): string[] {
@@ -342,8 +344,8 @@ function hoverDeclarations(values: StyleValues): string[] {
   return out;
 }
 
-function rulesFor(id: string, values: StyleValues, textScope: boolean, control: boolean): string {
-  const attr = `[data-sf-ov=${overrideValue(id)}]`;
+function rulesFor(id: string, values: StyleValues, textScope: boolean, control: boolean, selector?: string): string {
+  const attr = selector ?? `[data-sf-ov=${overrideValue(id)}]`;
   const self = attr + attr;
   const rules: string[] = [];
   const hover = hoverDeclarations(values);
@@ -378,9 +380,9 @@ export function elementCss(targets: readonly CssTarget[]): string {
     if (!SAFE_ID.test(t.id)) continue;
     const style = parseElementStyle(t.style);
     if (!style) continue;
-    if (style.base) base += rulesFor(t.id, style.base, t.textScope, !!t.control);
-    if (style.tablet) tablet += rulesFor(t.id, style.tablet, t.textScope, !!t.control);
-    if (style.mobile) mobile += rulesFor(t.id, style.mobile, t.textScope, !!t.control);
+    if (style.base) base += rulesFor(t.id, style.base, t.textScope, !!t.control, t.selector);
+    if (style.tablet) tablet += rulesFor(t.id, style.tablet, t.textScope, !!t.control, t.selector);
+    if (style.mobile) mobile += rulesFor(t.id, style.mobile, t.textScope, !!t.control, t.selector);
   }
   const css = base + (tablet ? `@media (max-width:1279px){${tablet}}` : "") + (mobile ? `@media (max-width:767px){${mobile}}` : "");
   // Defence in depth: nothing above can produce these, but a stylesheet that a text node would escape, or that could close its

@@ -8,6 +8,8 @@ import type { ThemeEditorAdapter } from "@/lib/editor/adapter";
 import { readStyle, type PartStyleKey, type StyleDevice, type StyleKey } from "@/lib/editor/style";
 import { CARD_SETTING_GROUP, cardKindOf } from "@/lib/templates/card-parts";
 import { isSettingVisible } from "@/lib/templates/engine/descriptor-check";
+import { isHeaderPart, type HeaderPartKey } from "@/lib/editor/parts";
+import { PartEditor } from "./part-editor";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { SettingDescriptor } from "@/lib/templates/engine/descriptors";
 import { getRegistry } from "@/lib/templates/registry/index";
@@ -46,6 +48,9 @@ type Props = {
   onStyle: (docId: string, sectionId: string, blockId: string | undefined, device: StyleDevice, key: StyleKey, value: unknown) => void;
   onResetStyle: (docId: string, sectionId: string, blockId: string | undefined) => void;
   onSelectParent: (docId: string, sectionId: string) => void;
+  /** The style of one part of a header (its logo, search, account, cart or wishlist), set on its own. */
+  onPartStyle: (docId: string, sectionId: string, part: HeaderPartKey, device: StyleDevice, key: StyleKey, value: unknown) => void;
+  onResetPart: (docId: string, sectionId: string, part: HeaderPartKey) => void;
   /** A setting to jump to (set when text or a picture is clicked in the preview). `nonce` makes a repeat click count. */
   focusSetting: { key: string; nonce: number } | null;
   /** Called once the jump has been made, so a later selection does not repeat it. */
@@ -60,7 +65,7 @@ type Props = {
   cardContext: CardContext;
 };
 
-export function SettingsPanel({ state, disabled, problems, onSetting, onThemeSetting, themeDocId, mode, adapter, styleDevice, onStyle, onResetStyle, onSelectParent, focusSetting, onFocusConsumed, clickedText, onText, onTextStyle, onDuplicate, onRemove, cardContext }: Props) {
+export function SettingsPanel({ state, disabled, problems, onSetting, onThemeSetting, themeDocId, mode, adapter, styleDevice, onStyle, onResetStyle, onSelectParent, onPartStyle, onResetPart, focusSetting, onFocusConsumed, clickedText, onText, onTextStyle, onDuplicate, onRemove, cardContext }: Props) {
   if (mode === "theme") {
     return themeDocId && state.docs[themeDocId] ? (
       <ThemeSettings doc={state.docs[themeDocId].document} disabled={disabled} problems={problems[themeDocId] ?? {}} onChange={(group, key, value) => onThemeSetting(themeDocId, group, key, value)} focusSetting={focusSetting} onFocusConsumed={onFocusConsumed} />
@@ -76,6 +81,25 @@ export function SettingsPanel({ state, disabled, problems, onSetting, onThemeSet
   const doc = state.docs[sel.docId]?.document as { sections?: Record<string, ComponentNode> } | undefined;
   const section = doc?.sections?.[sel.sectionId];
   if (!section) return <Empty title="Select an element" text="That section is no longer on the page." />;
+  // A part of a header (logo, search, account, cart, wishlist) selected on its own.
+  if (sel.part && isHeaderPart(sel.part)) {
+    return (
+      <PartEditor
+        key={`${sel.docId}:${sel.sectionId}:${sel.part}`}
+        docId={sel.docId}
+        sectionId={sel.sectionId}
+        part={sel.part}
+        section={section}
+        descriptors={registry.sections[section.type]?.settings ?? []}
+        device={styleDevice}
+        disabled={disabled}
+        onSetting={onSetting}
+        onPartStyle={onPartStyle}
+        onResetPart={onResetPart}
+        onSelectHeader={() => onSelectParent(sel.docId, sel.sectionId)}
+      />
+    );
+  }
   const node = sel.blockId ? findBlock(section, sel.blockId) : section;
   if (!node) return <Empty title="Select an element" text="That block is no longer on the page." />;
   return (

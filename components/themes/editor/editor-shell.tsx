@@ -40,12 +40,13 @@ import {
 } from "@/lib/themes/editor/presentation-state";
 import {
   addBlock, addSection, applyDocument, createBlockNode, lockedIn, setLocked, setWholeStyle, createState, dirtyDocs, duplicateSection, isDirty, markSaved, moveBlock, moveSection, removeBlock, removeSection,
-  replaceDoc, restoreDocs, resetElementStyle, select, setElementStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
+  replaceDoc, restoreDocs, resetElementStyle, resetPartStyle, select, setElementStyle, setPartStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
 } from "@/lib/themes/editor/state";
 import { copyNode, clipboard, pasteNode, styleClipboard } from "@/lib/themes/editor/clipboard";
 import { saveToLibrary } from "@/lib/themes/editor/library";
 import { ImagesDialog, type ImageSlot } from "./images-dialog";
 import { isLocked, LOCKED_MESSAGE, withoutLocks } from "@/lib/editor/lock";
+import { isHeaderPart, partLabel, type HeaderPartKey } from "@/lib/editor/parts";
 import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
 import { parentOf, planDrop } from "@/lib/themes/editor/drop";
 import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
@@ -551,6 +552,16 @@ export function EditorShell({ init }: { init: EditorInit }) {
       const order = [s.pageId, ...Object.keys(s.docs).filter((id) => id !== s.pageId)];
       const docId = order.find((id) => (s.docs[id].document as { sections?: Record<string, unknown> }).sections?.[target.sectionId]);
       if (!docId) return;
+      // The logo, search, account, cart or wishlist of a header, selected on its own.
+      if (target.part && isHeaderPart(target.part)) {
+        edit((prev) => select(prev, { docId, sectionId: target.sectionId, part: target.part }));
+        setPickedCard(null);
+        setLeftTab("sections");
+        setMobileTab("settings");
+        setFocusSetting(null);
+        setClickedText(null);
+        return;
+      }
       const known = (s.docs[docId].document as { sections: Record<string, ComponentNode> }).sections[target.sectionId];
       const blockId = target.blockId && known && findNode(known, target.blockId) ? target.blockId : undefined;
       edit((prev) => select(prev, { docId, sectionId: target.sectionId, blockId }));
@@ -598,7 +609,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
   const onEditBlocked = useCallback(() => toast.message("This text is made of several parts. Select it and change it in the sidebar."), []);
 
   /** The name on a selected or hovered element's tag: the block's name, else the section's. */
-  const labelFor = useCallback((pick: { sectionId: string; blockId?: string }) => {
+  const labelFor = useCallback((pick: { sectionId: string; blockId?: string; part?: string }) => {
+    if (pick.part) return partLabel(pick.part);
     const s = stateRef.current;
     for (const id of [s.pageId, ...Object.keys(s.docs).filter((d) => d !== s.pageId)]) {
       const section = (s.docs[id].document as { sections?: Record<string, ComponentNode> }).sections?.[pick.sectionId];
@@ -614,6 +626,12 @@ export function EditorShell({ init }: { init: EditorInit }) {
       edit((s) => setElementStyle(s, docId, sectionId, blockId, device, key, value), `style:${docId}:${sectionId}:${blockId ?? ""}:${device}:${key}`),
     [edit],
   );
+  const onPartStyle = useCallback(
+    (docId: string, sectionId: string, part: HeaderPartKey, device: StyleDevice, key: StyleKeyType, value: unknown) =>
+      edit((s) => setPartStyle(s, docId, sectionId, part, device, key, value), `part:${docId}:${sectionId}:${part}:${device}:${key}`),
+    [edit],
+  );
+  const onResetPart = useCallback((docId: string, sectionId: string, part: HeaderPartKey) => edit((s) => resetPartStyle(s, docId, sectionId, part)), [edit]);
   const onResetStyle = useCallback((docId: string, sectionId: string, blockId: string | undefined) => edit((s) => resetElementStyle(s, docId, sectionId, blockId)), [edit]);
   const onText = useCallback(
     (docId: string, sectionId: string, from: string, to: string | undefined) => edit((s) => setTextOverride(s, docId, sectionId, from, to), `text:${docId}:${sectionId}:${from}`),
@@ -1069,6 +1087,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
   const selectedDocId = selection && "sectionId" in selection ? selection.docId : null;
   const selectedSectionId = selection && "sectionId" in selection ? selection.sectionId : null;
   const selectedBlockId = selection && "blockId" in selection ? (selection.blockId ?? null) : null;
+  const selectedPart = selection && "part" in selection && isHeaderPart(selection.part) ? selection.part : null;
   const virtualPage = isVirtualId(state.pageId) ? virtualKey(state.pageId) : null;
   // The + bar over a picked product card: only while that card's section is still the selection, and never for a block inside it.
   const pickedSection = pickedCard && pickedCard.sectionId === selectedSectionId && !selectedBlockId ? (page.document as { sections?: Record<string, ComponentNode> }).sections?.[pickedCard.sectionId] : undefined;
@@ -1115,6 +1134,40 @@ export function EditorShell({ init }: { init: EditorInit }) {
     const pageDoc = state.docs[pageId]?.document as unknown as TemplateDocument | undefined;
     const section = pageDoc?.sections?.[selectedSectionId];
     if (!pageDoc || !section) return null;
+    if (selectedPart) {
+      // A part of the header: change it, hide it, style it. It has a fixed place, so it is not moved, copied or removed here.
+      const showKey = { logo: "logoType", search: "showSearch", account: "showAccount", cart: "showCart", wishlist: "showWishlist" }[selectedPart];
+      const hidden = selectedPart === "logo" ? section.settings?.logoType === "none" : section.settings?.[showKey] === false;
+      return {
+        label: partLabel(selectedPart),
+        sectionIds: [],
+        disabled: !canEdit,
+        hidden,
+        canUp: false,
+        canDown: false,
+        canHide: true,
+        global: true,
+        locked: false,
+        lockedOwn: false,
+        canPaste: false,
+        canPasteStyle: false,
+        images: selectedPart === "logo" ? imageSlots.map((s) => ({ key: s.descriptor.id, label: s.descriptor.label, has: hasPicture(s.value) })) : [],
+        onOpenImages: () => setImagesOpen(true),
+        onRemoveImage: (key) => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, key, undefined)),
+        onPaste: () => {},
+        onToggleLock: () => {},
+        onCopyStyle: () => {},
+        onPasteStyle: () => {},
+        canResize: false,
+        onResize: () => {},
+        onStep: () => {},
+        onDuplicate: () => {},
+        onCopy: () => {},
+        onToggleHidden: () => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, showKey, hidden ? undefined : selectedPart === "logo" ? "none" : false)),
+        onRemove: () => {},
+        onDrop: () => {},
+      };
+    }
     const blockId = selectedBlockId;
     const parent = blockId ? parentOf(pageDoc, blockId) : null;
     if (blockId && !parent) return null;
@@ -1434,7 +1487,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
               {loadingPage ? (
                 <div className="flex h-96 items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading page" /></div>
               ) : (
-                <ThemeFrame document={frameDocument} device={device} mode="editor" onSelect={onPreviewSelect} onThemeTarget={onThemeTarget} onNavigate={navigateHref} onEditText={onEditText} onEditBlocked={onEditBlocked} inspector={inspector} selectedSectionId={selectedSectionId} selectedBlockId={selectedBlockId} labelFor={labelFor} zoom={zoom || null} cardTools={cardTools} elementTools={elementTools} {...frameProps} />
+                <ThemeFrame document={frameDocument} device={device} mode="editor" onSelect={onPreviewSelect} onThemeTarget={onThemeTarget} onNavigate={navigateHref} onEditText={onEditText} onEditBlocked={onEditBlocked} inspector={inspector} selectedSectionId={selectedSectionId} selectedBlockId={selectedBlockId} labelFor={labelFor} zoom={zoom || null} cardTools={cardTools} elementTools={elementTools} selectedPart={selectedPart} {...frameProps} />
               )}
             </div>
           </div>
@@ -1476,6 +1529,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
             cardContext={cardElementsContext}
             styleDevice={STYLE_DEVICE[device]}
             onStyle={onStyle}
+            onPartStyle={onPartStyle}
+            onResetPart={onResetPart}
             onResetStyle={onResetStyle}
             onSelectParent={onSelectParent}
             focusSetting={focusSetting}
