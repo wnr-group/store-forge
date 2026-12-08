@@ -2,6 +2,7 @@
 
 import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, ImageOff, ImagePlus, Lock, Paintbrush, Trash2, Unlock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { HEADER_PARTS, PART_ORDER_LIMIT, isHeaderPart } from "@/lib/editor/parts";
 import type { Placement } from "@/lib/themes/editor/drop";
 
 export type Pick = { sectionId: string; blockId?: string; /** A part of a header (logo, search, account, cart, wishlist). */ part?: string };
@@ -51,6 +52,8 @@ export type ElementTools = {
   canPasteStyle: boolean;
   onPaste: () => void;
   onToggleLock: () => void;
+  /** A part of a header was dragged to a new place among the parts around it: the order each part now has. */
+  onPartOrder: (orders: Record<string, number>) => void;
   /** The pictures the element holds (its image settings), and whether each has one. Empty when it holds none. */
   images: { key: string; label: string; has: boolean }[];
   /** Opens the upload control for the element's pictures. */
@@ -72,18 +75,22 @@ export type ElementTools = {
 
 const BLUE = "#2563eb";
 
+/** The element of a header part that is on screen (a part can be drawn twice: in the bar and in a phone menu). */
+export function partElement(frame: HTMLElement, sectionId: string, part: string): HTMLElement | null {
+  const parts = Array.from(frame.querySelectorAll<HTMLElement>(`[data-sf-section="${CSS.escape(sectionId)}"] [data-sf-part="${CSS.escape(part)}"], [data-sf-part="${CSS.escape(part)}"]`));
+  // A wrapper with no box of its own (it only groups its children) is measured by the first child that has one.
+  for (const el of parts) {
+    if (el.getBoundingClientRect().width > 0) return el;
+    const inner = Array.from(el.querySelectorAll<HTMLElement>("*")).find((c) => c.getBoundingClientRect().width > 0);
+    if (inner) return inner;
+  }
+  return null;
+}
+
 function elementFor(frame: HTMLElement, pick: Pick | null): HTMLElement | null {
   if (!pick) return null;
   if (pick.part) {
-    // A part can be drawn twice (a bar and a phone menu): the one that is on screen.
-    const parts = Array.from(frame.querySelectorAll<HTMLElement>(`[data-sf-section="${CSS.escape(pick.sectionId)}"] [data-sf-part="${CSS.escape(pick.part)}"], [data-sf-part="${CSS.escape(pick.part)}"]`));
-    // A wrapper with no box of its own (it only groups its children) is measured by the first child that has one.
-    for (const el of parts) {
-      if (el.getBoundingClientRect().width > 0) return el;
-      const inner = Array.from(el.querySelectorAll<HTMLElement>("*")).find((c) => c.getBoundingClientRect().width > 0);
-      if (inner) return inner;
-    }
-    return null;
+    return partElement(frame, pick.sectionId, pick.part);
   }
   const byBlock = pick.blockId ? frame.querySelector<HTMLElement>(`[data-sf-block="${CSS.escape(pick.blockId)}"]`) : null;
   return byBlock ?? frame.querySelector<HTMLElement>(`[data-sf-section="${CSS.escape(pick.sectionId)}"]`);
@@ -231,7 +238,7 @@ type DropAt = { overId: string; placement: Placement; rect: DOMRect };
  * shows where it would land. Only the bar takes clicks; the rest of the overlay lets them through.
  */
 function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box; selected: Pick; tools: ElementTools; frame: React.RefObject<HTMLElement | null>; layer: React.RefObject<HTMLDivElement | null>; press?: React.RefObject<PressPoint | null>; u: number }) {
-  const [at, setAt] = useState<{ box: Box; line: "top" | "bottom" | "into" } | null>(null);
+  const [at, setAt] = useState<{ box: Box; line: "top" | "bottom" | "into" | "bar" } | null>(null);
   const activeId = selected.blockId ?? selected.sectionId;
   const isSection = !selected.blockId;
 
@@ -285,18 +292,82 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
     doc.addEventListener("pointerup", up, true);
     doc.addEventListener("keydown", key, true);
   };
+  // Dragging a part of a header (the logo, search, account, cart or wishlist) to another place in its row. The new places are worked out
+  // from where the parts are on screen now and handed over as CSS `order`s (see lib/editor/parts.ts), so no theme has to change.
+  const beginPart = () => {
+    if (tools.disabled || !selected.part) return;
+    const frameEl = frame.current;
+    const layerEl = layer.current;
+    if (!frameEl || !layerEl) return;
+    const doc = frameEl.ownerDocument;
+    const key = selected.part;
+    const sectionEl = frameEl.querySelector<HTMLElement>(`[data-sf-section="${CSS.escape(selected.sectionId)}"]`);
+    const rowOf = (el: HTMLElement): HTMLElement | null => {
+      let p = el.parentElement;
+      while (p && p.ownerDocument.defaultView?.getComputedStyle(p).display === "contents") p = p.parentElement;
+      return p;
+    };
+    const mine = partElement(frameEl, selected.sectionId, key);
+    const myRow = mine ? rowOf(mine) : null;
+    const group = () => HEADER_PARTS.map((p) => ({ key: p.key as string, el: partElement(frameEl, selected.sectionId, p.key) })).filter((p): p is { key: string; el: HTMLElement } => p.el !== null && p.key !== "logo" && rowOf(p.el) === myRow);
+    let drop: { orders: Record<string, number>; mark: { top: number; left: number; height: number } } | null = null;
+
+    const move = (e: PointerEvent) => {
+      drop = null;
+      const origin = layerEl.getBoundingClientRect();
+      if (key === "logo") {
+        // The logo goes to the start or the end of the header's row, by the side of the header the pointer is on.
+        const r = sectionEl?.getBoundingClientRect();
+        if (!r) return setAt(null);
+        const left = e.clientX < r.left + r.width / 2;
+        drop = { orders: { logo: left ? -PART_ORDER_LIMIT : PART_ORDER_LIMIT }, mark: { top: r.top - origin.top, left: (left ? r.left : r.right - 3 * u) - origin.left, height: r.height } };
+      } else {
+        for (const el of doc.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]) {
+          if (typeof el.closest !== "function" || !frameEl.contains(el)) continue;
+          const targetKey = el.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+          if (!targetKey || targetKey === key || !isHeaderPart(targetKey)) continue;
+          const members = group();
+          const target = members.find((m) => m.key === targetKey);
+          if (!target || !members.some((m) => m.key === key)) continue;
+          const rect = target.el.getBoundingClientRect();
+          const after = e.clientX > rect.left + rect.width / 2;
+          const ordered = members.slice().sort((a, b) => a.el.getBoundingClientRect().left - b.el.getBoundingClientRect().left).map((m) => m.key).filter((k) => k !== key);
+          ordered.splice(ordered.indexOf(targetKey) + (after ? 1 : 0), 0, key);
+          drop = { orders: Object.fromEntries(ordered.map((k, i) => [k, i - ordered.length])), mark: { top: rect.top - origin.top, left: (after ? rect.right : rect.left - 3 * u) - origin.left, height: rect.height } };
+          break;
+        }
+      }
+      if (!drop) return setAt(null);
+      setAt({ box: { top: drop.mark.top, left: drop.mark.left, width: 3 * u, height: drop.mark.height }, line: "bar" });
+    };
+    const finish = (apply: boolean) => {
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("keydown", keyDown, true);
+      setAt(null);
+      if (apply && drop) tools.onPartOrder(drop.orders);
+    };
+    const up = () => finish(true);
+    const keyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish(false);
+    };
+    doc.addEventListener("pointermove", move, true);
+    doc.addEventListener("pointerup", up, true);
+    doc.addEventListener("keydown", keyDown, true);
+  };
   const startDrag = (event: React.PointerEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    begin();
+    if (selected.part) beginPart();
+    else begin();
   };
 
   // Dragging the element itself: a press on it that moves a few pixels starts the same drag as the handle, so a nav item (or any
   // section or element) is picked up where it is, without going to the handle first.
   const beginRef = useRef(begin);
-  beginRef.current = begin;
-  const idRef = useRef({ activeId, isSection });
-  idRef.current = { activeId, isSection };
+  beginRef.current = selected.part ? beginPart : begin;
+  const idRef = useRef({ activeId, isSection, part: selected.part, sectionId: selected.sectionId });
+  idRef.current = { activeId, isSection, part: selected.part, sectionId: selected.sectionId };
   useEffect(() => {
     const frameEl = frame.current;
     if (!frameEl || !press || tools.disabled || tools.locked) return;
@@ -304,8 +375,8 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
     const onMove = (e: PointerEvent) => {
       const p = press.current;
       if (!p || (e.buttons & 1) === 0 || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
-      const { activeId: id, isSection: section } = idRef.current;
-      const mine = frameEl.querySelector(section ? `[data-sf-section="${CSS.escape(id)}"]` : `[data-sf-block="${CSS.escape(id)}"]`);
+      const { activeId: id, isSection: section, part, sectionId } = idRef.current;
+      const mine = part ? partElement(frameEl, sectionId, part) : frameEl.querySelector(section ? `[data-sf-section="${CSS.escape(id)}"]` : `[data-sf-block="${CSS.escape(id)}"]`);
       if (!mine || !mine.contains(p.target)) return;
       press.current = null;
       beginRef.current();
@@ -326,7 +397,7 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
   return (
     <>
       <div style={{ position: "absolute", top: above ? box.top - 34 * u : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        {tools.sectionIds.length > 0 ? <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
+        {tools.sectionIds.length > 0 || selected.part ? <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
           <GripVertical {...ic} />
         </button> : null}
         {tools.images.length > 0 ? button(tools.images.length > 1 ? "Change pictures" : "Change picture", tools.onOpenImages, <ImagePlus {...ic} />, { off: tools.locked }) : null}
@@ -343,7 +414,9 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
       </div>
       {tools.canResize ? <ResizeHandles box={box} tools={tools} frame={frame} u={u} /> : null}
       {at ? (
-        at.line === "into" ? (
+        at.line === "bar" ? (
+          <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: 3 * u, height: at.box.height, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />
+        ) : at.line === "into" ? (
           <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: at.box.width, height: at.box.height, boxSizing: "border-box", border: `${2 * u}px dashed ${BLUE}`, background: "rgba(37,99,235,.08)" }} />
         ) : (
           <div style={{ position: "absolute", top: (at.line === "top" ? at.box.top : at.box.top + at.box.height) - 1.5 * u, left: at.box.left, width: at.box.width, height: 3 * u, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />

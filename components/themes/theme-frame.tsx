@@ -273,8 +273,7 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const blockId = block?.dataset.sfBlock;
     const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
     const part = !blockId && isHeaderPart(partKey) ? partKey : undefined;
-    // A part is not dragged (it has a place in its header): pressing it only selects it.
-    press.current = part ? null : { x: event.clientX, y: event.clientY, target };
+    press.current = { x: event.clientX, y: event.clientY, target };
     if (sectionId !== selectedSectionId || (blockId ?? null) !== (selectedBlockId ?? null) || (part ?? null) !== (selectedPart ?? null)) onSelect({ sectionId, blockId, part, texts: [] });
   };
 

@@ -5,7 +5,7 @@ import { compileSettings } from "./compile";
 import { elementStyleSchema, STYLE_SETTING_KEY } from "../../editor/style";
 import { TEXT_SETTING_KEY, textOverridesSchema } from "../../editor/text";
 import { LOCKED_SETTING_KEY } from "../../editor/lock";
-import { PARTS_SETTING_KEY, partsSchema } from "../../editor/parts";
+import { PART_ORDER_SETTING_KEY, PARTS_SETTING_KEY, partOrderSchema, partsSchema } from "../../editor/parts";
 import type { BlockDefinition, ComponentRegistry, SectionDefinition } from "./descriptors";
 import { checkImageShape, scanImageValues } from "./image-scan";
 import { getRootSchema } from "./root-schema";
@@ -223,7 +223,15 @@ function validateKnownKind(
   function checkSettings(def: SectionDefinition | BlockDefinition, settings: ComponentNode["settings"], nodePath: string) {
     // Visual-editor style overrides live in every component's settings under one reserved key, validated by their own strict
     // schema (lib/editor/style.ts) rather than by the component's descriptors.
-    const { [STYLE_SETTING_KEY]: style, [TEXT_SETTING_KEY]: texts, [LOCKED_SETTING_KEY]: locked, [PARTS_SETTING_KEY]: parts, ...ownSettings } = (settings || {}) as Record<string, unknown>;
+    const { [STYLE_SETTING_KEY]: style, [TEXT_SETTING_KEY]: texts, [LOCKED_SETTING_KEY]: locked, [PARTS_SETTING_KEY]: parts, [PART_ORDER_SETTING_KEY]: partOrder, ...ownSettings } = (settings || {}) as Record<string, unknown>;
+    if (partOrder !== undefined) {
+      const orderResult = partOrderSchema.safeParse(partOrder);
+      if (!orderResult.success) {
+        for (const err of orderResult.error.issues) {
+          issues.push({ path: `${nodePath}.settings.${[PART_ORDER_SETTING_KEY, ...err.path].join(".")}`, code: "INVALID_SETTING", message: err.message, level: "error" });
+        }
+      }
+    }
     if (parts !== undefined) {
       const partsResult = partsSchema.safeParse(parts);
       if (!partsResult.success) {

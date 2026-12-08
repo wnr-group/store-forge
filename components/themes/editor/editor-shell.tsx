@@ -40,7 +40,7 @@ import {
 } from "@/lib/themes/editor/presentation-state";
 import {
   addBlock, addSection, applyDocument, createBlockNode, lockedIn, setLocked, setWholeStyle, createState, dirtyDocs, duplicateSection, isDirty, markSaved, moveBlock, moveSection, removeBlock, removeSection,
-  replaceDoc, restoreDocs, resetElementStyle, resetPartStyle, select, setElementStyle, setPartStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
+  replaceDoc, restoreDocs, resetElementStyle, resetPartStyle, select, setElementStyle, setPartOrder, setPartStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
 } from "@/lib/themes/editor/state";
 import { copyNode, clipboard, pasteNode, styleClipboard } from "@/lib/themes/editor/clipboard";
 import { saveToLibrary } from "@/lib/themes/editor/library";
@@ -1155,6 +1155,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
         onOpenImages: () => setImagesOpen(true),
         onRemoveImage: (key) => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, key, undefined)),
         onPaste: () => {},
+        onPartOrder: (orders) => edit((s) => setPartOrder(s, pageId, selectedSectionId, orders)),
         onToggleLock: () => {},
         onCopyStyle: () => {},
         onPasteStyle: () => {},
@@ -1194,6 +1195,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
       canPasteStyle: Boolean(copiedStyle),
       onPaste: () => actions.paste(pageId, copied?.kind === "section" ? null : blockId ? parent!.parentId : id),
       onToggleLock: () => actions.toggleLock(pageId, id),
+      onPartOrder: () => {},
       onCopyStyle: () => actions.copyStyle(pageId, id),
       onPasteStyle: () => actions.pasteStyle(pageId, id),
       canResize: Boolean((blockId ? adapter.block(findTreeNode(pageDoc, blockId)?.node.type ?? "", section.type) : adapter.section(section.type))?.capabilities.includes("size")),

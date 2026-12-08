@@ -2,7 +2,8 @@
 
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { PART_CAPABILITIES, partLabel, readPartStyle, type HeaderPartKey } from "@/lib/editor/parts";
+import { PART_CAPABILITIES, PART_ORDER_SETTING_KEY, partLabel, readPartOrder, readPartStyle, type HeaderPartKey } from "@/lib/editor/parts";
+import { Button } from "@/components/ui/button";
 import type { ElementSpec } from "@/lib/editor/adapter";
 import type { StyleDevice, StyleKey } from "@/lib/editor/style";
 import type { ComponentNode } from "@/lib/templates/document";
@@ -71,6 +72,10 @@ export function PartEditor({ docId, sectionId, part, section, descriptors, devic
       <div className="space-y-4 p-4">
         {tab === "content" ? (
           <div role="tabpanel" aria-label="Content" className="space-y-4">
+            <p className="rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Drag the {title.toLowerCase()} in the preview to move it among the parts around it.</p>
+            {Object.keys(readPartOrder(section.settings)).length > 0 ? (
+              <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => onSetting(docId, sectionId, undefined, PART_ORDER_SETTING_KEY, undefined)}>Put the header parts back in the theme&apos;s order</Button>
+            ) : null}
             {settings.length === 0 ? <p className="text-sm text-muted-foreground">This part has no content settings.</p> : null}
             {settings.map((d) => (
               <div key={d.id} data-setting-id={d.id} className="rounded-md">

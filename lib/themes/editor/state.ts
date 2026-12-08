@@ -3,7 +3,7 @@ import type { SectionDefinition, SettingDescriptor, ComponentRegistry } from "@/
 import { addNode, duplicateNode, findNode, generateId, moveNode, removeNode } from "@/lib/templates/engine/tree";
 import { whyNotInside } from "@/lib/themes/editor/clipboard";
 import { isLockedAt, LOCKED_SETTING_KEY, withoutLocks } from "@/lib/editor/lock";
-import { PARTS_SETTING_KEY, withoutPartStyle, withPartStyle, type HeaderPartKey } from "@/lib/editor/parts";
+import { PART_ORDER_SETTING_KEY, PARTS_SETTING_KEY, withoutPartStyle, withPartOrder, withPartStyle, type HeaderPartKey, type PartOrder } from "@/lib/editor/parts";
 import { isEmptyStyle, readStyle, STYLE_SETTING_KEY, withStyleValue, type StyleDevice, type StyleKey } from "@/lib/editor/style";
 import { readTextOverrides, TEXT_SETTING_KEY, withTextOverride, withTextStyle } from "@/lib/editor/text";
 import type { PartStyleKey } from "@/lib/editor/style";
@@ -99,6 +99,13 @@ export function setPartStyle(state: EditorState, docId: string, sectionId: strin
   const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
   if (!section) return state;
   return setSetting(state, docId, sectionId, undefined, PARTS_SETTING_KEY, withPartStyle(section.settings, part, device, key, value));
+}
+
+/** Gives some parts of a header a new place among the parts around them (`undefined` puts every part back where the theme had it). */
+export function setPartOrder(state: EditorState, docId: string, sectionId: string, orders: PartOrder | undefined): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PART_ORDER_SETTING_KEY, orders === undefined ? undefined : withPartOrder(section.settings, orders));
 }
 
 /** Takes every style off one part of a header. */
