@@ -5,6 +5,9 @@ import { FONT_KEYS, FONT_REGISTRY } from "../../engine/fonts";
 const whenImage: VisibilityCondition = { setting: "logoType", in: ["image", "both"] };
 const whenText: VisibilityCondition = { setting: "logoType", in: ["text", "both"] };
 const whenBoth: VisibilityCondition = { setting: "logoType", eq: "both" };
+/** Everything about a logo that is there to be shown: hidden when the logo is removed. */
+const whenLogo: VisibilityCondition = { setting: "logoType", neq: "none" };
+const whenPicture: VisibilityCondition = { setting: "logoType", eq: "image" };
 const whenBox: VisibilityCondition = { setting: "logoBox", in: ["filled", "outline"] };
 
 export const headerSection: SectionDefinition = {
@@ -24,8 +27,32 @@ export const headerSection: SectionDefinition = {
         { label: "Image", value: "image" },
         { label: "Text", value: "text" },
         { label: "Image + text", value: "both" },
+        { label: "None", value: "none" },
       ],
-      help: "Image shows your picture. Text sets your store name in the theme's own style. Image + text puts a symbol beside the name.",
+      help: "Image shows your picture. Text sets your store name in the theme's own style. Image + text puts a symbol beside the name. None removes the logo and keeps the rest of the header.",
+    },
+    {
+      id: "logoLink",
+      type: "url",
+      label: "Logo link",
+      default: "",
+      group: "Logo",
+      visibleIf: whenLogo,
+      help: "Where a click on the logo goes. Leave it empty for your home page.",
+    },
+    {
+      id: "logoHideOn",
+      type: "segmented",
+      label: "Show the logo on",
+      default: "never",
+      group: "Logo",
+      visibleIf: whenLogo,
+      options: [
+        { label: "All devices", value: "never" },
+        { label: "Desktop only", value: "mobile" },
+        { label: "Mobile only", value: "desktop" },
+      ],
+      help: "Leave the logo out on phones or on larger screens.",
     },
     {
       id: "logoImage",
@@ -46,6 +73,27 @@ export const headerSection: SectionDefinition = {
       unit: "px",
       group: "Logo",
       visibleIf: whenImage,
+    },
+    {
+      id: "logoMobileImage",
+      type: "image",
+      label: "Logo image on phones",
+      default: null,
+      group: "Logo",
+      visibleIf: whenPicture,
+      help: "A different picture for phones, for example a square mark. Leave it empty to use the same logo everywhere.",
+    },
+    {
+      id: "logoHeight",
+      type: "range",
+      label: "Logo height (px)",
+      default: 0,
+      min: 0,
+      max: 160,
+      unit: "px",
+      group: "Logo",
+      visibleIf: whenImage,
+      help: "0 leaves the height to your theme.",
     },
     {
       id: "logoAlign",
@@ -226,6 +274,51 @@ export const headerSection: SectionDefinition = {
       placeholder: "® or ™",
       visibleIf: whenText,
       help: "A small raised mark after the text, up to 4 characters.",
+    },
+    {
+      id: "showSearch",
+      type: "toggle",
+      label: "Show search",
+      default: true,
+      group: "Header parts",
+      help: "Turn off to take the search out of the header. The rest stays.",
+    },
+    {
+      id: "showCart",
+      type: "toggle",
+      label: "Show cart",
+      default: true,
+      group: "Header parts",
+    },
+    {
+      id: "showAccount",
+      type: "toggle",
+      label: "Show account link",
+      default: true,
+      group: "Header parts",
+    },
+    {
+      id: "showWishlist",
+      type: "toggle",
+      label: "Show wishlist",
+      default: true,
+      group: "Header parts",
+    },
+    {
+      id: "addAccount",
+      type: "toggle",
+      label: "Add account link",
+      default: false,
+      group: "Header parts",
+      help: "For themes whose header has no account link of its own. Themes that already show one ignore this.",
+    },
+    {
+      id: "addWishlist",
+      type: "toggle",
+      label: "Add wishlist heart",
+      default: false,
+      group: "Header parts",
+      help: "For themes whose header has no wishlist of its own. Themes that already show one ignore this.",
     },
     {
       id: "menuAlignment",

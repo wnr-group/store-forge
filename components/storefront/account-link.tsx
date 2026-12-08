@@ -7,7 +7,7 @@ import { CircleUserRound } from "lucide-react";
  */
 export function AccountLink({ className, iconClassName = "size-[19px]", strokeWidth = 1.4, children }: { className?: string; iconClassName?: string; strokeWidth?: number; children?: React.ReactNode }) {
   return (
-    <Link href="/account" prefetch={false} aria-label="My account" title="My account" className={className}>
+    <Link data-sf-part="account" href="/account" prefetch={false} aria-label="My account" title="My account" className={className}>
       <CircleUserRound className={iconClassName} strokeWidth={strokeWidth} aria-hidden />
       {children}
     </Link>

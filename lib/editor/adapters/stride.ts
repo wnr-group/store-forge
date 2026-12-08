@@ -16,7 +16,8 @@ registerEditorAdapter(
     id: "stride",
     name: "Stride",
     looks: ["sport"],
-    blockSections: ["hero", "image-with-text", "main-product", "multicolumn", "promotional-banner"],
-    blockTypes: { "image-with-text": ["button"], "promotional-banner": ["button"] },
+    // The footer, rich text, image banner, logo list and testimonials are the engine's own (tinted by the look), so their blocks carry the hook.
+    blockSections: ["announcement-bar", "footer", "header", "hero", "image-banner", "image-with-text", "logo-list", "main-product", "multicolumn", "promotional-banner", "rich-text", "testimonials"],
+    blockTypes: { "image-with-text": ["button"], "promotional-banner": ["button"], header: ["link"] },
   }),
 );

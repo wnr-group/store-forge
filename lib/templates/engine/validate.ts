@@ -4,6 +4,7 @@ import { LIMITS } from "../limits";
 import { compileSettings } from "./compile";
 import { elementStyleSchema, STYLE_SETTING_KEY } from "../../editor/style";
 import { TEXT_SETTING_KEY, textOverridesSchema } from "../../editor/text";
+import { LOCKED_SETTING_KEY } from "../../editor/lock";
 import type { BlockDefinition, ComponentRegistry, SectionDefinition } from "./descriptors";
 import { checkImageShape, scanImageValues } from "./image-scan";
 import { getRootSchema } from "./root-schema";
@@ -221,7 +222,10 @@ function validateKnownKind(
   function checkSettings(def: SectionDefinition | BlockDefinition, settings: ComponentNode["settings"], nodePath: string) {
     // Visual-editor style overrides live in every component's settings under one reserved key, validated by their own strict
     // schema (lib/editor/style.ts) rather than by the component's descriptors.
-    const { [STYLE_SETTING_KEY]: style, [TEXT_SETTING_KEY]: texts, ...ownSettings } = (settings || {}) as Record<string, unknown>;
+    const { [STYLE_SETTING_KEY]: style, [TEXT_SETTING_KEY]: texts, [LOCKED_SETTING_KEY]: locked, ...ownSettings } = (settings || {}) as Record<string, unknown>;
+    if (locked !== undefined && typeof locked !== "boolean") {
+      issues.push({ path: `${nodePath}.settings.${LOCKED_SETTING_KEY}`, code: "INVALID_SETTING", message: "The lock must be true or false.", level: "error" });
+    }
     if (texts !== undefined) {
       const textResult = textOverridesSchema.safeParse(texts);
       if (!textResult.success) {

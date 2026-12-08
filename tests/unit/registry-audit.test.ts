@@ -46,6 +46,10 @@ const APPROVED_BLOCKS = [
   "collapsible-info",
   "social-share",
   "hero-slide",
+  "icon",
+  "divider",
+  "spacer",
+  "video",
 ] as const;
 
 const FORBIDDEN_COMPONENT_IDS = [
@@ -56,7 +60,6 @@ const FORBIDDEN_COMPONENT_IDS = [
   "rating",
   "ratings",
   "newsletter",
-  "video",
   "countdown",
 ];
 
@@ -69,10 +72,10 @@ describe("Component Registry Audit [AC-REN-011]", () => {
     expect(sectionKeys.length).toBe(18);
   });
 
-  it("contains exactly the 22 approved blocks", () => {
+  it("contains exactly the 26 approved blocks (the 22 original ones plus icon, divider, spacer and video)", () => {
     const blockKeys = Object.keys(registry.blocks).sort();
     expect(blockKeys).toEqual([...APPROVED_BLOCKS].sort());
-    expect(blockKeys.length).toBe(22);
+    expect(blockKeys.length).toBe(26);
   });
 
   it("contains no unsupported or forbidden component IDs", () => {

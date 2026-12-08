@@ -3,7 +3,7 @@ import type { BlockDefinition } from "../../engine/descriptors";
 export const columnBlock: BlockDefinition = {
   type: "column",
   name: "Column",
-  accepts: ["heading", "text", "button", "image"],
+  accepts: ["heading", "text", "button", "image", "icon", "divider", "spacer"],
   maxChildren: 10,
   settings: [
     {

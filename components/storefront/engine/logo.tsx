@@ -1,5 +1,7 @@
-import type { CSSProperties } from "react";
+import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import Image from "next/image";
+import { StoreLink } from "@/components/storefront/store-link";
+import { safeUrl } from "@/lib/templates/engine/schema";
 import { FONT_REGISTRY, isFontKey, type FontKey } from "@/lib/templates/engine/fonts";
 import { cn } from "@/lib/utils";
 
@@ -15,11 +17,19 @@ export const LOGO_SPACING = { tight: "-0.03em", normal: "0em", wide: "0.08em", w
 export const LOGO_WEIGHTS = ["400", "500", "600", "700", "800"] as const;
 export const LOGO_CASES = ["none", "uppercase", "capitalize"] as const;
 export const LOGO_ALIGNS = ["left", "center", "right"] as const;
-export const LOGO_TYPES = ["image", "text", "both"] as const;
+export const LOGO_TYPES = ["image", "text", "both", "none"] as const;
+export const LOGO_HIDE_ON = ["never", "mobile", "desktop"] as const;
 export const LOGO_BOXES = ["none", "filled", "outline"] as const;
 
 export type LogoConfig = {
+  /** `none` draws no logo at all (the header keeps its other parts). */
   type: (typeof LOGO_TYPES)[number];
+  /** Where the logo leads: the store's home unless the merchant chose another address. Always a checked address. */
+  href: string;
+  /** The logo picture's height in pixels; 0 leaves it to the theme. */
+  height: number;
+  /** A device the logo is left out on. */
+  hideOn: (typeof LOGO_HIDE_ON)[number];
   /** The words of a text logo: the logo text, or the store's name when none was typed. */
   text: string;
   font: FontKey | "theme";
@@ -56,6 +66,9 @@ export function readLogo(settings: Record<string, unknown> | undefined, storeNam
   const typed = typeof s.logoText === "string" ? s.logoText.trim() : "";
   return {
     type: oneOf(s.logoType, LOGO_TYPES, "image"),
+    href: (typeof s.logoLink === "string" && s.logoLink.trim() ? safeUrl(s.logoLink.trim()) : null) ?? "/",
+    hideOn: oneOf(s.logoHideOn, LOGO_HIDE_ON, "never"),
+    height: clamp(s.logoHeight, 0, 160, 0),
     text: typed || storeName,
     font: isFontKey(s.logoFont) ? s.logoFont : "theme",
     size: oneOf(s.logoSize, ["theme", "small", "medium", "large", "xlarge"] as const, "theme"),
@@ -141,6 +154,7 @@ export function TextLogo({ logo, className, style }: { logo: LogoConfig; classNa
 export function imageLogoStyle(logo: LogoConfig, width: number): CSSProperties {
   const style: CSSProperties = logo.align === "left" ? { width: "auto", maxWidth: `${width}px` } : { width: `${width}px`, maxWidth: "100%", objectPosition: logo.align };
   if (logo.offsetY) style.transform = `translateY(${logo.offsetY}px)`;
+  if (logo.height > 0) style.height = `${logo.height}px`;
   return style;
 }
 
@@ -172,5 +186,36 @@ export function LogoLockup({
       {text}
       {logo.symbolSide === "right" ? image : null}
     </span>
+  );
+}
+
+/** Tailwind's `md` is the tablet breakpoint (768px), the same line the editor's device previews use. */
+const HIDE_ON = { never: "", mobile: "max-md:hidden", desktop: "md:hidden" } as const;
+
+/**
+ * The link around a header's logo, shared by every theme's header: the logo's own address, left out on the device the merchant chose,
+ * and nothing at all when the logo is removed (an empty placeholder keeps a header's grid in place). The theme still decides how
+ * the link looks (`className`) and what is inside it.
+ */
+export function LogoLink({ logo, className, children, ...rest }: { logo: LogoConfig; className?: string; children: ReactNode } & Omit<ComponentProps<typeof StoreLink>, "href" | "className" | "children">) {
+  if (logo.type === "none") return <span aria-hidden />;
+  return (
+    <StoreLink href={logo.href} className={cn(className, HIDE_ON[logo.hideOn])} {...rest}>
+      {children}
+    </StoreLink>
+  );
+}
+
+/**
+ * The logo picture. With a separate picture for phones, each is drawn only on its own screens (the other is left out of the page
+ * layout, not just made small), so a phone never downloads the wide one for show.
+ */
+export function LogoPicture({ src, mobileSrc, alt, width, height, className, style }: { src: string; mobileSrc?: string | null; alt: string; width: number; height: number; className?: string; style?: CSSProperties }) {
+  if (!mobileSrc) return <Image src={src} alt={alt} width={width} height={height} className={className} style={style} />;
+  return (
+    <>
+      <Image src={src} alt={alt} width={width} height={height} className={cn(className, "max-md:hidden")} style={style} />
+      <Image src={mobileSrc} alt={alt} width={width} height={height} className={cn(className, "md:hidden")} style={style} />
+    </>
   );
 }

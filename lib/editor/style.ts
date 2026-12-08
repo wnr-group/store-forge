@@ -15,7 +15,7 @@ import { hexColorSchema } from "@/lib/templates/engine/schema";
 
 export const STYLE_SETTING_KEY = "_style";
 
-export const CAPABILITY_IDS = ["fonts", "typography", "textColor", "background", "spacing", "size", "border", "opacity", "visibility"] as const;
+export const CAPABILITY_IDS = ["fonts", "typography", "textColor", "background", "spacing", "size", "border", "opacity", "effects", "visibility"] as const;
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
 
 export const CAPABILITY_LABELS: Record<CapabilityId, string> = {
@@ -27,6 +27,7 @@ export const CAPABILITY_LABELS: Record<CapabilityId, string> = {
   size: "Size",
   border: "Border and corners",
   opacity: "Opacity",
+  effects: "Effects",
   visibility: "Visibility",
 };
 
@@ -52,6 +53,14 @@ const FONT_WEIGHTS: Option[] = [
   { label: "Extra bold", value: 800 },
   { label: "Black", value: 900 },
 ];
+
+const SHADOWS = [
+  { label: "None", value: "none", css: "none" },
+  { label: "Soft", value: "soft", css: "0 1px 3px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.08)" },
+  { label: "Medium", value: "medium", css: "0 6px 16px rgba(0,0,0,.14)" },
+  { label: "Strong", value: "strong", css: "0 14px 36px rgba(0,0,0,.22)" },
+] as const;
+const TRANSITIONS = { none: "none", fast: "all 150ms ease", normal: "all 300ms ease", slow: "all 600ms ease" } as const;
 
 const px = (min: number, max: number, step = 1) => ({ type: "range", min, max, step, unit: "px" }) as const;
 
@@ -83,6 +92,13 @@ export const STYLE_FIELDS = [
   { key: "borderWidth", label: "Border width", capability: "border", control: px(0, 20) },
   { key: "borderColor", label: "Border colour", capability: "border", control: { type: "color" } },
   { key: "opacity", label: "Opacity", capability: "opacity", control: { type: "range", min: 0, max: 100, step: 5, unit: "%" } },
+  { key: "gradientFrom", label: "Gradient from", capability: "background", control: { type: "color" }, help: "Set both gradient colours to draw a gradient behind the element." },
+  { key: "gradientTo", label: "Gradient to", capability: "background", control: { type: "color" } },
+  { key: "gradientAngle", label: "Gradient angle", capability: "background", control: { type: "range", min: 0, max: 360, step: 15, unit: "°" } },
+  { key: "shadow", label: "Shadow", capability: "effects", control: { type: "select", options: SHADOWS.map((s) => ({ label: s.label, value: s.value })) } },
+  { key: "transition", label: "Change speed", capability: "effects", control: { type: "segmented", options: [{ label: "None", value: "none" }, { label: "Fast", value: "fast" }, { label: "Normal", value: "normal" }, { label: "Slow", value: "slow" }] }, help: "How quickly the hover effects below play." },
+  { key: "hoverScale", label: "Grow on hover", capability: "effects", control: { type: "range", min: 100, max: 120, step: 1, unit: "%" } },
+  { key: "hoverOpacity", label: "Opacity on hover", capability: "effects", control: { type: "range", min: 0, max: 100, step: 5, unit: "%" } },
   { key: "hidden", label: "Hide on this device", capability: "visibility", control: { type: "toggle" } },
 ] as const satisfies readonly { key: string; label: string; capability: CapabilityId; control: Control; help?: string }[];
 
@@ -115,6 +131,13 @@ export type StyleValues = {
   borderWidth?: number;
   borderColor?: string;
   opacity?: number;
+  gradientFrom?: string;
+  gradientTo?: string;
+  gradientAngle?: number;
+  shadow?: (typeof SHADOWS)[number]["value"];
+  transition?: keyof typeof TRANSITIONS;
+  hoverScale?: number;
+  hoverOpacity?: number;
   hidden?: boolean;
 };
 export type ElementStyle = Partial<Record<StyleDevice, StyleValues>>;
@@ -285,10 +308,22 @@ function declarations(values: StyleValues, only?: (key: StyleKey) => boolean): s
       case "opacity":
         out.push(`opacity:${(n as number) / 100}`);
         break;
+      case "shadow":
+        out.push(`box-shadow:${SHADOWS.find((s) => s.value === n)?.css ?? "none"}`);
+        break;
+      case "transition":
+        out.push(`transition:${TRANSITIONS[n as keyof typeof TRANSITIONS] ?? "none"}`);
+        break;
       case "hidden":
         out.push(n ? "display:none" : "display:block");
         break;
+      // The gradient and the hover effects are written after the loop: they need more than one value, or another selector.
+      default:
+        break;
     }
+  }
+  if (v.gradientFrom !== undefined && v.gradientTo !== undefined && (!only || only("gradientFrom"))) {
+    out.push(`background-image:linear-gradient(${v.gradientAngle ?? 180}deg,${v.gradientFrom},${v.gradientTo})`);
   }
   if (v.borderWidth !== undefined && (v.borderWidth as number) > 0 && (!only || only("borderWidth"))) out.push("border-style:solid");
   if (v.borderRadius !== undefined && (v.borderRadius as number) > 0 && (!only || only("borderRadius"))) out.push("overflow:hidden");
@@ -299,20 +334,31 @@ function declarations(values: StyleValues, only?: (key: StyleKey) => boolean): s
 const WRAPPER_KEYS = new Set<StyleKey>(["marginTop", "marginBottom", "textAlign", "opacity", "hidden"]);
 const CONTROL_TAGS = "a,button";
 
+/** What an element looks like while the pointer is on it. */
+function hoverDeclarations(values: StyleValues): string[] {
+  const out: string[] = [];
+  if (values.hoverScale !== undefined) out.push(`transform:scale(${values.hoverScale / 100})`);
+  if (values.hoverOpacity !== undefined) out.push(`opacity:${values.hoverOpacity / 100}`);
+  return out;
+}
+
 function rulesFor(id: string, values: StyleValues, textScope: boolean, control: boolean): string {
   const attr = `[data-sf-ov=${overrideValue(id)}]`;
   const self = attr + attr;
   const rules: string[] = [];
+  const hover = hoverDeclarations(values);
   if (control) {
     const wrapper = declarations(values, (k) => WRAPPER_KEYS.has(k));
     // Three attribute selectors outrank the theme's own hover and focus classes, so a chosen colour holds on hover too.
     const button = declarations(values, (k) => !WRAPPER_KEYS.has(k));
     if (wrapper.length) rules.push(`${self}{${wrapper.join(";")}}`);
     if (button.length) rules.push(`${self}${attr} :where(${CONTROL_TAGS}){${button.join(";")}}`);
+    if (hover.length) rules.push(`${self}${attr} :where(${CONTROL_TAGS}):hover{${hover.join(";")}}`);
     return rules.join("");
   }
   const own = declarations(values);
   if (own.length) rules.push(`${self}{${own.join(";")}}`);
+  if (hover.length) rules.push(`${self}:hover{${hover.join(";")}}`);
   if (textScope) {
     const inner = declarations(values, (k) => TEXT_KEYS.has(k));
     if (inner.length) rules.push(`${self} :where(${TEXT_TAGS}){${inner.join(";")}}`);

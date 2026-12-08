@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowLeftToLine, ChevronRight, CircleAlert, Eye, FolderTree, Globe, History as HistoryIcon, Layers, LayoutGrid, Loader2, Monitor, Package, Palette, Plus, Redo2, Rocket, Smartphone, SlidersHorizontal, SquareDashedMousePointer, Tablet, Undo2, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { getPresentationAction, getTemplateAction, loadProductPreviewAction, saveDraftAction, savePresentationDraftAction } from "@/app/(dashboard)/dashboard/templates/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -39,9 +39,14 @@ import {
   setBlockHidden, setFocalPoint, setGalleryLayout, setMediaPosition, type PresentationStore,
 } from "@/lib/themes/editor/presentation-state";
 import {
-  addBlock, addSection, createBlockNode, createState, dirtyDocs, duplicateSection, isDirty, markSaved, moveBlock, moveSection, removeBlock, removeSection,
+  addBlock, addSection, applyDocument, createBlockNode, lockedIn, setLocked, setWholeStyle, createState, dirtyDocs, duplicateSection, isDirty, markSaved, moveBlock, moveSection, removeBlock, removeSection,
   replaceDoc, restoreDocs, resetElementStyle, select, setElementStyle, setSetting, setTextOverride, setTextStyle, setThemeSetting, toggleSection, type EditorDoc, type EditorState,
 } from "@/lib/themes/editor/state";
+import { copyNode, clipboard, pasteNode, styleClipboard } from "@/lib/themes/editor/clipboard";
+import { saveToLibrary } from "@/lib/themes/editor/library";
+import { isLocked, LOCKED_MESSAGE } from "@/lib/editor/lock";
+import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
+import { parentOf, planDrop } from "@/lib/themes/editor/drop";
 import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
 import { hasStoreProducts, previewData, type PreviewData, type PreviewMode } from "@/lib/themes/preview-data";
 import type { PickerProduct, PreviewStoreData, ProductPreview, RestoreResult, TemplateSummary, ThemeKind, ThemeRelease } from "@/lib/themes/types";
@@ -66,7 +71,7 @@ import { DeploymentDialog } from "./deployment-dialog";
 import { QuickCreate, type CreateKind } from "./quick-create";
 import { VersionsSheet } from "./versions-sheet";
 import { PreviewModeNote, PreviewModeSwitch } from "../preview-mode-switch";
-import type { CardTools } from "../selection-overlay";
+import type { CardTools, ElementTools } from "../selection-overlay";
 import { NavigablePreview } from "../preview-pages";
 import { ThemeFrame, type ClickTarget, type Device } from "../theme-frame";
 
@@ -403,13 +408,24 @@ export function EditorShell({ init }: { init: EditorInit }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /** A locked section or element is not moved, hidden or removed: say so instead of doing nothing. */
+  const refuseLocked = useCallback((docId: string, nodeId: string): boolean => {
+    if (!lockedIn(stateRef.current, docId, nodeId)) return false;
+    toast.message(LOCKED_MESSAGE);
+    return true;
+  }, []);
+
   const actions: SectionActions = useMemo(
     () => ({
       select: (docId, sectionId, blockId) => { edit((s) => select(s, { docId, sectionId, blockId })); setPickedCard(null); setLeftTab("sections"); setMobileTab("settings"); },
-      toggle: (docId, sectionId) => edit((s) => toggleSection(s, docId, sectionId)),
+      toggle: (docId, sectionId) => (refuseLocked(docId, sectionId) ? undefined : edit((s) => toggleSection(s, docId, sectionId))),
       duplicate: (docId, sectionId) => edit((s) => duplicateSection(s, docId, sectionId)),
-      remove: (docId, sectionId) => edit((s) => removeSection(s, docId, sectionId)),
-      move: (docId, sectionId, toIndex) => edit((s) => moveSection(s, docId, sectionId, toIndex, registry)),
+      remove: (docId, sectionId) => {
+        if (refuseLocked(docId, sectionId)) return;
+        edit((s) => removeSection(s, docId, sectionId));
+        toast.message("Section removed", { action: { label: "Undo", onClick: () => undoRef.current() } });
+      },
+      move: (docId, sectionId, toIndex) => (refuseLocked(docId, sectionId) ? undefined : edit((s) => moveSection(s, docId, sectionId, toIndex, registry))),
       add: (docId, type, index) => {
         const def = registry.sections[type];
         if (def) edit((s) => addSection(s, docId, def, registry, index).state);
@@ -419,11 +435,84 @@ export function EditorShell({ init }: { init: EditorInit }) {
         const block = createBlockNode(type, registry);
         if (block) edit((s) => addBlock(s, docId, sectionId, block).state);
       },
-      removeBlock: (docId, sectionId, blockId) => edit((s) => removeBlock(s, docId, sectionId, blockId)),
-      moveBlock: (docId, sectionId, blockId, toIndex) => edit((s) => moveBlock(s, docId, sectionId, blockId, toIndex, registry)),
+      removeBlock: (docId, sectionId, blockId) => {
+        if (refuseLocked(docId, blockId)) return;
+        edit((s) => removeBlock(s, docId, sectionId, blockId));
+        toast.message("Element removed", { action: { label: "Undo", onClick: () => undoRef.current() } });
+      },
+      saveTemplate: (docId, nodeId, name) => {
+        const doc = stateRef.current.docs[docId]?.document as unknown as TemplateDocument | undefined;
+        const clip = doc ? copyNode(doc, nodeId) : null;
+        if (!clip) return;
+        const saved = saveToLibrary(init.storeSlug, name, clip);
+        if ("reason" in saved) toast.message(saved.reason);
+        else toast.success("Saved as a template");
+      },
+      insertTemplate: (docId, clip, targetId) => {
+        const doc = stateRef.current.docs[docId]?.document as unknown as TemplateDocument | undefined;
+        if (!doc) return;
+        const result = pasteNode(doc, clip, clip.kind === "section" ? null : targetId, registry);
+        if (!result.ok) return void toast.message(result.reason);
+        const sectionId = clip.kind === "section" ? result.id : (targetId && doc.sections[targetId] ? targetId : (parentOf(doc, targetId ?? "")?.sectionId ?? result.id));
+        edit((s) => applyDocument(s, docId, result.doc, clip.kind === "section" ? { docId, sectionId: result.id } : { docId, sectionId, blockId: result.id }));
+      },
+      toggleLock: (docId, nodeId) => {
+        const cur = stateRef.current.docs[docId];
+        const doc = cur?.document as unknown as TemplateDocument | undefined;
+        const loc = doc ? findTreeNode(doc, nodeId) : null;
+        if (!doc || !loc) return;
+        const sectionId = loc.isSection ? nodeId : parentOf(doc, nodeId)?.sectionId;
+        if (!sectionId) return;
+        edit((s) => setLocked(s, docId, sectionId, loc.isSection ? undefined : nodeId, !isLocked(loc.node)));
+      },
+      copyStyle: (docId, nodeId) => {
+        const doc = stateRef.current.docs[docId]?.document as unknown as TemplateDocument | undefined;
+        const style = (doc ? findTreeNode(doc, nodeId)?.node.settings?._style : undefined) as Record<string, unknown> | undefined;
+        if (!style || Object.keys(style).length === 0) return void toast.message("Nothing to copy yet. Style this element first.");
+        styleClipboard.set(JSON.parse(JSON.stringify(style)) as Record<string, unknown>);
+        toast.success("Style copied");
+      },
+      pasteStyle: (docId, nodeId) => {
+        const style = styleClipboard.get();
+        const doc = stateRef.current.docs[docId]?.document as unknown as TemplateDocument | undefined;
+        const loc = doc ? findTreeNode(doc, nodeId) : null;
+        if (!style || !doc || !loc) return;
+        const sectionId = loc.isSection ? nodeId : parentOf(doc, nodeId)?.sectionId;
+        if (!sectionId) return;
+        edit((s) => setWholeStyle(s, docId, sectionId, loc.isSection ? undefined : nodeId, JSON.parse(JSON.stringify(style))));
+        toast.success("Style pasted");
+      },
+      duplicateBlock: (docId, sectionId, blockId) => {
+        const cur = stateRef.current.docs[docId];
+        if (!cur) return;
+        try {
+          const made = duplicateNode(cur.document as unknown as TemplateDocument, blockId, generateId, registry);
+          edit((s) => applyDocument(s, docId, made.doc, { docId, sectionId, blockId: made.newId }));
+        } catch (error) {
+          toast.message(error instanceof Error ? error.message.replace(/^Cannot [a-z ]+: /, "") : "That could not be duplicated.");
+        }
+      },
+      copy: (docId, nodeId) => {
+        const cur = stateRef.current.docs[docId];
+        const clip = cur ? copyNode(cur.document as unknown as TemplateDocument, nodeId) : null;
+        if (!clip) return;
+        clipboard.set(clip);
+        toast.success(clip.kind === "section" ? "Section copied" : "Element copied");
+      },
+      paste: (docId, targetId) => {
+        const cur = stateRef.current.docs[docId];
+        const clip = clipboard.get();
+        if (!cur || !clip) return;
+        const doc = cur.document as unknown as TemplateDocument;
+        const result = pasteNode(doc, clip, clip.kind === "section" ? null : targetId, registry);
+        if (!result.ok) return void toast.message(result.reason);
+        const sectionId = clip.kind === "section" ? result.id : (targetId && doc.sections[targetId] ? targetId : (doc.order.find((id) => JSON.stringify(doc.sections[id]).includes(`"${targetId}"`)) ?? result.id));
+        edit((s) => applyDocument(s, docId, result.doc, clip.kind === "section" ? { docId, sectionId: result.id } : { docId, sectionId, blockId: result.id }));
+      },
+      moveBlock: (docId, sectionId, blockId, toIndex) => (refuseLocked(docId, blockId) ? undefined : edit((s) => moveBlock(s, docId, sectionId, blockId, toIndex, registry))),
       setSetting: (docId, sectionId, key, value) => edit((s) => setSetting(s, docId, sectionId, undefined, key, value), `set:${docId}:${sectionId}::${key}`),
     }),
-    [edit],
+    [edit, refuseLocked, init.storeSlug],
   );
 
   /** What the theme lets the merchant style, and the look it comes from. */
@@ -972,8 +1061,10 @@ export function EditorShell({ init }: { init: EditorInit }) {
     return listStates.get(id) ?? "default";
   };
   const selection = state.selection;
-  const selectedSectionId = selection && "sectionId" in selection && selection.docId === state.pageId ? selection.sectionId : null;
-  const selectedBlockId = selection && "blockId" in selection && selection.docId === state.pageId ? (selection.blockId ?? null) : null;
+  // What is selected may be on the page or in a shared part (the header, the footer, the announcement bar): both are drawn in the preview.
+  const selectedDocId = selection && "sectionId" in selection ? selection.docId : null;
+  const selectedSectionId = selection && "sectionId" in selection ? selection.sectionId : null;
+  const selectedBlockId = selection && "blockId" in selection ? (selection.blockId ?? null) : null;
   const virtualPage = isVirtualId(state.pageId) ? virtualKey(state.pageId) : null;
   // The + bar over a picked product card: only while that card's section is still the selection, and never for a block inside it.
   const pickedSection = pickedCard && pickedCard.sectionId === selectedSectionId && !selectedBlockId ? (page.document as { sections?: Record<string, ComponentNode> }).sections?.[pickedCard.sectionId] : undefined;
@@ -982,6 +1073,55 @@ export function EditorShell({ init }: { init: EditorInit }) {
     : null;
   const pickedCollection = pickedCard?.collection ? (preview.collections.find((c) => c.id === pickedCard.collection) ?? null) : null;
   const cardKind = pickedSection ? cardKindOf(pickedSection.type) : null;
+  const copied = useSyncExternalStore(clipboard.subscribe, clipboard.get, () => null);
+  const copiedStyle = useSyncExternalStore(styleClipboard.subscribe, styleClipboard.get, () => null);
+  // What the selected section or element can do from the preview: move (drag or step), duplicate, copy, paste, styles, lock, hide and remove.
+  const elementTools: ElementTools | null = (() => {
+    if (!selectedSectionId || !inspector) return null;
+    const pageId = selectedDocId ?? state.pageId;
+    const pageDoc = state.docs[pageId]?.document as unknown as TemplateDocument | undefined;
+    const section = pageDoc?.sections?.[selectedSectionId];
+    if (!pageDoc || !section) return null;
+    const blockId = selectedBlockId;
+    const parent = blockId ? parentOf(pageDoc, blockId) : null;
+    if (blockId && !parent) return null;
+    const siblings = blockId ? (findTreeNode(pageDoc, parent!.parentId)?.node.block_order ?? []) : pageDoc.order;
+    const id = blockId ?? selectedSectionId;
+    const at = siblings.indexOf(id);
+    return {
+      label: (blockId ? registry.blocks[findTreeNode(pageDoc, blockId)?.node.type ?? ""]?.name : registry.sections[section.type]?.name) ?? "element",
+      sectionIds: pageDoc.order,
+      disabled: !canEdit,
+      hidden: Boolean(section.disabled),
+      canUp: at > 0,
+      canDown: at >= 0 && at < siblings.length - 1,
+      canHide: !blockId,
+      // A shared part (the header, the footer) is one section for the whole store: its elements move, but it is not duplicated or removed.
+      global: pageId !== state.pageId && !blockId,
+      locked: lockedIn(state, pageId, id),
+      canPaste: Boolean(copied),
+      canPasteStyle: Boolean(copiedStyle),
+      onPaste: () => actions.paste(pageId, copied?.kind === "section" ? null : blockId ? parent!.parentId : id),
+      onToggleLock: () => actions.toggleLock(pageId, id),
+      onCopyStyle: () => actions.copyStyle(pageId, id),
+      onPasteStyle: () => actions.pasteStyle(pageId, id),
+      canResize: Boolean((blockId ? adapter.block(findTreeNode(pageDoc, blockId)?.node.type ?? "", section.type) : adapter.section(section.type))?.capabilities.includes("size")),
+      onResize: (patch) => {
+        for (const [key, value] of Object.entries(patch)) onStyle(pageId, selectedSectionId, blockId ?? undefined, STYLE_DEVICE[device], key as StyleKeyType, value);
+      },
+      onStep: (direction) => (blockId ? actions.moveBlock(pageId, parent!.parentId, id, at + direction) : actions.move(pageId, id, at + direction)),
+      onDuplicate: () => (blockId ? actions.duplicateBlock(pageId, selectedSectionId, id) : actions.duplicate(pageId, id)),
+      onCopy: () => actions.copy(pageId, id),
+      onToggleHidden: () => actions.toggle(pageId, id),
+      onRemove: () => (blockId ? actions.removeBlock(pageId, selectedSectionId, id) : actions.remove(pageId, id)),
+      onDrop: (activeId, overId, placement) => {
+        const plan = planDrop(pageDoc, activeId, overId, placement, registry);
+        if (plan.kind === "section") actions.move(pageId, activeId, plan.toIndex);
+        else if (plan.kind === "block") actions.moveBlock(pageId, plan.parentId, activeId, plan.toIndex);
+        else if (plan.reason) toast.message(plan.reason);
+      },
+    };
+  })();
   const cardTools: CardTools | null =
     pickedCard && pickedSection && cardKind === "product"
       ? {
@@ -1183,7 +1323,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               {leftTab === "sections" ? (
-                <SectionsPanel state={state} groupIds={groupIds} pageKind={page.kind} actions={actions} disabled={!canEdit} cardContext={cardElementsContext} />
+                <SectionsPanel state={state} groupIds={groupIds} pageKind={page.kind} actions={actions} disabled={!canEdit} cardContext={cardElementsContext} libraryKey={init.storeSlug} />
               ) : leftTab === "product" ? (
                 previewMode === "demo" ? (
                   <div className="space-y-3 p-4">
@@ -1256,7 +1396,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
               {loadingPage ? (
                 <div className="flex h-96 items-center justify-center"><Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading page" /></div>
               ) : (
-                <ThemeFrame document={frameDocument} device={device} mode="editor" onSelect={onPreviewSelect} onThemeTarget={onThemeTarget} onNavigate={navigateHref} onEditText={onEditText} onEditBlocked={onEditBlocked} inspector={inspector} selectedSectionId={selectedSectionId} selectedBlockId={selectedBlockId} labelFor={labelFor} zoom={zoom || null} cardTools={cardTools} {...frameProps} />
+                <ThemeFrame document={frameDocument} device={device} mode="editor" onSelect={onPreviewSelect} onThemeTarget={onThemeTarget} onNavigate={navigateHref} onEditText={onEditText} onEditBlocked={onEditBlocked} inspector={inspector} selectedSectionId={selectedSectionId} selectedBlockId={selectedBlockId} labelFor={labelFor} zoom={zoom || null} cardTools={cardTools} elementTools={elementTools} {...frameProps} />
               )}
             </div>
           </div>

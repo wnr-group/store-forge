@@ -70,10 +70,10 @@ export function MarketBuyBox({ product, selectedOptions, currency, storeName }: 
   return (
     <div id="buy" className="scroll-mt-28 rounded-xl border border-border/80 bg-white p-4 shadow-sm">
       <Price minor={price} compareAt={compareAt} currency={currency} size="lg" />
-      <p className={cn("mt-3 text-[15px] font-bold", soldOut ? "text-red-600" : "text-emerald-700")}>{soldOut ? "Currently unavailable" : "In stock"}</p>
+      <p data-sf-part="stock" className={cn("mt-3 text-[15px] font-bold", soldOut ? "text-red-600" : "text-emerald-700")}>{soldOut ? "Currently unavailable" : "In stock"}</p>
 
       {cart && !soldOut ? (
-        <div className="mt-3 flex items-center gap-2">
+        <div data-sf-part="quantity" className="mt-3 flex items-center gap-2">
           <label htmlFor="mf-qty" className="text-[13px] text-muted-foreground">Qty</label>
           <select id="mf-qty" value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} className="h-9 w-[76px] rounded-md border border-border bg-white px-2 text-sm text-primary outline-none focus-visible:border-secondary focus-visible:ring-2 focus-visible:ring-secondary/20">
             {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -91,7 +91,7 @@ export function MarketBuyBox({ product, selectedOptions, currency, storeName }: 
               <ShoppingCart className="size-4" aria-hidden />
               {soldOut ? "Sold out" : needsVariant && !variant ? "Select options" : "Add to cart"}
             </button>
-            <button type="button" onClick={buyNow} disabled={blocked} className={cn(btnPrimary("lg"), "w-full")}>
+            <button type="button" data-sf-part="buyNow" onClick={buyNow} disabled={blocked} className={cn(btnPrimary("lg"), "w-full")}>
               Buy now
             </button>
           </>
