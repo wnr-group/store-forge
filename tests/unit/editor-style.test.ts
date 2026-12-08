@@ -196,12 +196,18 @@ describe("theme adapters", () => {
     }
   });
 
-  it("Stride offers block styling only where the look puts the hook on the block", () => {
+  it("Stride offers block styling only where the look puts the hook on the block (or the engine draws the section)", () => {
     const stride = adapterForLook("sport");
     expect(stride.id).toBe("stride");
     expect(stride.block("button", "hero")).not.toBeNull();
     expect(stride.block("column", "multicolumn")).not.toBeNull();
-    expect(stride.block("heading", "rich-text")).toBeNull();
+    // The footer, rich text, image banner, logo list and testimonials are the engine's own in Stride.
+    expect(stride.block("heading", "rich-text")).not.toBeNull();
+    expect(stride.block("link", "footer")).not.toBeNull();
+    // The announcement bar and the header's menu links carry the hook; the header's button is drawn by the look.
+    expect(stride.block("text", "announcement-bar")).not.toBeNull();
+    expect(stride.block("link", "header")).not.toBeNull();
+    expect(stride.block("button", "header")).toBeNull();
     expect(stride.block("hero-slide", "hero")).toBeNull();
   });
 

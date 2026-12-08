@@ -15,8 +15,15 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
   const store = context.store;
   const heading = (node.settings?.heading as string) || store.name;
   const subheading = (node.settings?.subheading as string) || store.description || null;
-  const { url: heroUrl, alt } = resolveImage(node.settings?.image);
   const blocks = node.blocks ?? {};
+  // Pictures from "Hero slide" blocks the merchant added: this hero shows them in its picture panel (the first large, the next two
+  // small) instead of sliding. A slide that plays a video has no picture and is skipped.
+  const slidePictures = (node.block_order ?? Object.keys(blocks))
+    .map((id) => blocks[id])
+    .filter((b) => b?.type === "hero-slide" && b.settings?.mediaType !== "video")
+    .map((b) => resolveImage(b.settings?.image))
+    .filter((p) => p.url);
+  const { url: heroUrl, alt } = slidePictures[0] ?? resolveImage(node.settings?.image);
   const ids = (node.block_order ?? Object.keys(blocks)).filter((id) => blocks[id]?.type !== "hero-slide");
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
@@ -27,7 +34,16 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
     productCount > 0 ? { value: productCount, label: productCount === 1 ? "product" : "products" } : null,
     collections.length > 0 ? { value: collections.length, label: collections.length === 1 ? "collection" : "collections" } : null,
   ].filter((s): s is { value: number; label: string } => s !== null);
-  const tiles = collections.filter((c) => c.image_path).slice(0, 2);
+  // The two small pictures beside the big one: the ones the merchant uploaded, else the pictures of the store's collections.
+  const own = [slidePictures[1] ?? resolveImage(node.settings?.image2), slidePictures[2] ?? resolveImage(node.settings?.image3)];
+  const fromCollections = collections.filter((c) => c.image_path);
+  const tiles = [0, 1]
+    .map((i): { key: string; src: string; alt: string } | null => {
+      if (own[i].url) return { key: `own-${i}`, src: own[i].url!, alt: own[i].alt };
+      const c = fromCollections[i];
+      return c ? { key: c.slug, src: publicImageUrl(c.image_path)!, alt: c.name } : null;
+    })
+    .filter((t): t is { key: string; src: string; alt: string } => t !== null);
 
   return (
     <section className={cn(SHELL, "pt-4 md:pt-6")} {...sfProps}>
@@ -66,9 +82,9 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
           </div>
           {tiles.length > 0 ? (
             <div className="grid gap-3">
-              {tiles.map((c) => (
-                <div key={c.slug} className="relative aspect-[3/4] overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto">
-                  <Image src={publicImageUrl(c.image_path)!} alt={c.name} fill sizes="(min-width: 1024px) 18vw, 30vw" className="object-cover" />
+              {tiles.map((t) => (
+                <div key={t.key} className="relative aspect-[3/4] overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto">
+                  <Image src={t.src} alt={t.alt} fill sizes="(min-width: 1024px) 18vw, 30vw" className="object-cover" />
                 </div>
               ))}
             </div>

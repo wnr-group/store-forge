@@ -25,6 +25,11 @@ export interface ThemeTypography {
 export interface ThemeLayout {
   pageWidth?: number;
   gridGap?: number;
+  /** The shape of the picture on every product card (see `cardRatioCss`); not a CSS value of its own. */
+  cardImageRatio?: string;
+  /** Product columns on phones and tablets (see `gridColumnsCss`). */
+  gridColumnsMobile?: string;
+  gridColumnsTablet?: string;
   /** Category browsing at /categories (off unless exactly `true`). Not a CSS value. */
   categoryNavigation?: boolean;
 }

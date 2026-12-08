@@ -11,7 +11,8 @@ import type { TemplateDocument } from "@/lib/templates/document";
 import { useReleasePreview } from "@/lib/themes/queries";
 import type { PreviewStoreData, ThemeKind, ThemeRelease } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
-import { ThemeFrame, type Device } from "@/components/themes/theme-frame";
+import { NavigablePreview } from "@/components/themes/preview-pages";
+import type { Device } from "@/components/themes/theme-frame";
 
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -56,7 +57,7 @@ export function ReleasePreviewDialog({
     setKind("index");
   }, [release?.id]);
 
-  const pages = preview.data?.pages ?? [];
+  const pages = useMemo(() => preview.data?.pages ?? [], [preview.data]);
   const tabs = PAGE_TABS.filter((t) => pages.some((p) => p.kind === t.kind));
   const page = pages.find((p) => p.kind === kind) ?? pages.find((p) => p.kind === "index") ?? pages[0];
   const groups = useMemo(
@@ -68,6 +69,12 @@ export function ReleasePreviewDialog({
     [preview.data],
   );
   const resource = page?.kind === "product" ? productResource : page?.kind === "collection" ? collectionResource : undefined;
+  // The page picked in the tabs is where the preview starts; a click on a link goes on from there.
+  const docs = useMemo(() => {
+    const of = (k: ThemeKind) => pages.find((p) => p.kind === k)?.document as unknown as TemplateDocument | undefined;
+    return { index: of("index"), product: of("product"), collection: of("collection") };
+  }, [pages]);
+  const start = useMemo(() => (page ? { document: page.document as unknown as TemplateDocument, resource, label: PAGE_TABS.find((t) => t.kind === page.kind)?.label ?? "Page" } : undefined), [page, resource]);
 
   return (
     <Dialog open={release !== null} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -108,7 +115,7 @@ export function ReleasePreviewDialog({
               <AlertDescription>This version could not be loaded for preview.</AlertDescription>
             </Alert>
           ) : (
-            <ThemeFrame document={page.document as unknown as TemplateDocument} theme={preview.data?.theme ?? null} groups={groups} data={data} device={device} mode="preview" resource={resource} />
+            <NavigablePreview key={`${release?.id}:${page.kind}`} docs={docs} start={start} theme={preview.data?.theme ?? null} groups={groups} data={data} device={device} />
           )}
         </div>
 

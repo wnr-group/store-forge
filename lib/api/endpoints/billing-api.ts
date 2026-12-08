@@ -56,4 +56,56 @@ export const startInvoicePaymentApi = async (organizationId: string, id: string)
 export const verifyInvoicePaymentApi = async (organizationId: string, input: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) =>
   (await apiRequest<PaymentVerifiedApi>("/billing/payments/verify", { method: "POST", json: input, organizationId })).data;
 
+/** What Razorpay Checkout needs to let the Owner authorize recurring payments (the secret never leaves the API). */
+export type SubscriptionIntentApi = {
+  subscriptionId: string;
+  keyId: string;
+  /** Charged every period, GST included. */
+  amountMinor: number;
+  currency: string;
+  billingInterval: "monthly" | "yearly";
+  planName: string;
+  /** When the first regular charge happens (end of a trial, or of the period already paid). Null: at authorization. */
+  firstChargeAt: string | null;
+  isTrial: boolean;
+};
+export type SubscriptionVerifiedApi = { status: string };
+
+export type TenantSubscriptionStatus = "created" | "authenticated" | "active" | "pending" | "halted" | "paused" | "cancelled" | "completed" | "expired" | "draft";
+/** The organization's automatic renewal. `exists: false` when it was never set up. Razorpay's own ids are not part of it. */
+export type TenantSubscriptionApi = {
+  exists: boolean;
+  status?: TenantSubscriptionStatus;
+  planCode?: string;
+  planName?: string;
+  billingInterval?: "monthly" | "yearly";
+  currency?: string;
+  totalMinor?: number;
+  subtotalMinor?: number;
+  taxMinor?: number;
+  taxRateBps?: number;
+  isTrial?: boolean;
+  nextChargeAt?: string | null;
+  currentEnd?: string | null;
+  paidCount?: number;
+  remainingCount?: number;
+  /** The authorized number of payments is nearly used up: authorize again before it runs out. */
+  reauthorizeDue?: boolean;
+  cancelRequestedAt?: string | null;
+  failureDescription?: string | null;
+};
+
+export const getMySubscriptionApi = async (organizationId: string) => (await apiRequest<TenantSubscriptionApi>("/billing/subscription", { organizationId })).data;
+
+/** Creates the Razorpay subscription for a plan. Nothing is charged or changed until the Owner authorizes it and Razorpay confirms. */
+export const startSubscriptionApi = async (organizationId: string, input: { planCode: string; interval: "monthly" | "yearly" }) =>
+  (await apiRequest<SubscriptionIntentApi>("/billing/subscription", { method: "POST", json: input, organizationId })).data;
+
+/** Hands Razorpay's three values to the API, which checks the signature and asks Razorpay itself. It reports; it grants nothing. */
+export const verifySubscriptionApi = async (organizationId: string, input: { razorpayPaymentId: string; razorpaySubscriptionId: string; razorpaySignature: string }) =>
+  (await apiRequest<SubscriptionVerifiedApi>("/billing/subscription/verify", { method: "POST", json: input, organizationId })).data;
+
+export const cancelSubscriptionApi = async (organizationId: string) =>
+  (await apiRequest<{ cancelRequestedAt: string | null }>("/billing/subscription/cancel", { method: "POST", organizationId })).data;
+
 export type { BillingPaymentApi };

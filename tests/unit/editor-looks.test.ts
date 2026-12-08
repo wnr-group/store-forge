@@ -47,9 +47,16 @@ describe("block style hooks in Maison and Marketplace", () => {
     expect(adapterForLook("boutique").block("testimonial", "testimonials")).not.toBeNull();
   });
 
-  it("sections a look draws from settings alone offer section styling but no block styling", () => {
-    expect(adapterForLook("boutique").block("heading", "rich-text")).toBeNull();
-    expect(adapterForLook("market").block("heading", "rich-text")).toBeNull();
+  it("sections the engine draws for the look (rich text) offer block styling too; sections a look draws from settings alone do not", () => {
+    // Rich text is the engine's own in every look (the look only restyles its search page), so its blocks carry the style hook.
+    expect(adapterForLook("boutique").block("heading", "rich-text")).not.toBeNull();
+    expect(adapterForLook("market").block("heading", "rich-text")).not.toBeNull();
+    // The announcement bar draws its blocks through the engine in every look, so they carry the hook too.
+    expect(adapterForLook("boutique").block("text", "announcement-bar")).not.toBeNull();
+    expect(adapterForLook("market").block("text", "announcement-bar")).not.toBeNull();
+    // Marketplace draws a header button itself, so only its links are styled block by block.
+    expect(adapterForLook("market").block("link", "header")).not.toBeNull();
+    expect(adapterForLook("market").block("button", "header")).toBeNull();
     expect(adapterForLook("boutique").section("rich-text")).not.toBeNull();
     expect(adapterForLook("market").section("rich-text")).not.toBeNull();
   });

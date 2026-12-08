@@ -1,8 +1,11 @@
 "use client";
 
+import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, ImageOff, ImagePlus, Lock, Paintbrush, Trash2, Unlock } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { HEADER_PARTS, PART_ORDER_LIMIT, isHeaderPart } from "@/lib/editor/parts";
+import type { Placement } from "@/lib/themes/editor/drop";
 
-export type Pick = { sectionId: string; blockId?: string };
+export type Pick = { sectionId: string; blockId?: string; /** A part of a header (logo, search, account, cart, wishlist). */ part?: string };
 type Box = { top: number; left: number; width: number; height: number };
 
 /**
@@ -25,10 +28,70 @@ export type CardTools = {
   onAdd?: () => void;
 };
 
+/**
+ * What a selected section or element of the page can do from the preview itself: move (by dragging the handle, or a step up or
+ * down), duplicate, copy, hide and remove. `sectionIds` are the sections of the page being edited, the only places a drag may land;
+ * `onDrop` receives where the drop would land and the editor decides (and says why not).
+ */
+export type ElementTools = {
+  label: string;
+  sectionIds: string[];
+  disabled: boolean;
+  hidden: boolean;
+  canUp: boolean;
+  canDown: boolean;
+  /** Only sections are hidden here; an element is hidden with its style controls. */
+  canHide: boolean;
+  /** A shared section (the header, the footer): it cannot be duplicated, copied or removed, only changed and hidden. */
+  global: boolean;
+  /** The element, or something around it, is locked: it cannot be moved, hidden or removed until it is unlocked. */
+  locked: boolean;
+  /** The lock is on this very element (not only on a section around it): only then can it be taken off here. */
+  lockedOwn: boolean;
+  canPaste: boolean;
+  canPasteStyle: boolean;
+  onPaste: () => void;
+  onToggleLock: () => void;
+  /** A part of a header was dragged to a new place among the parts around it: the order each part now has. */
+  onPartOrder: (orders: Record<string, number>) => void;
+  /** The pictures the element holds (its image settings), and whether each has one. Empty when it holds none. */
+  images: { key: string; label: string; has: boolean }[];
+  /** Opens the upload control for the element's pictures. */
+  onOpenImages: () => void;
+  /** Takes the picture out of one of its image settings. */
+  onRemoveImage: (key: string) => void;
+  onCopyStyle: () => void;
+  onPasteStyle: () => void;
+  /** The element can be sized (its style has a maximum width and a minimum height): resize handles show on it. */
+  canResize: boolean;
+  onResize: (patch: { maxWidth?: number; minHeight?: number }) => void;
+  onStep: (direction: -1 | 1) => void;
+  onDuplicate: () => void;
+  onCopy: () => void;
+  onToggleHidden: () => void;
+  onRemove: () => void;
+  onDrop: (activeId: string, overId: string, placement: Placement) => void;
+};
+
 const BLUE = "#2563eb";
+
+/** The element of a header part that is on screen (a part can be drawn twice: in the bar and in a phone menu). */
+export function partElement(frame: HTMLElement, sectionId: string, part: string): HTMLElement | null {
+  const parts = Array.from(frame.querySelectorAll<HTMLElement>(`[data-sf-section="${CSS.escape(sectionId)}"] [data-sf-part="${CSS.escape(part)}"], [data-sf-part="${CSS.escape(part)}"]`));
+  // A wrapper with no box of its own (it only groups its children) is measured by the first child that has one.
+  for (const el of parts) {
+    if (el.getBoundingClientRect().width > 0) return el;
+    const inner = Array.from(el.querySelectorAll<HTMLElement>("*")).find((c) => c.getBoundingClientRect().width > 0);
+    if (inner) return inner;
+  }
+  return null;
+}
 
 function elementFor(frame: HTMLElement, pick: Pick | null): HTMLElement | null {
   if (!pick) return null;
+  if (pick.part) {
+    return partElement(frame, pick.sectionId, pick.part);
+  }
   const byBlock = pick.blockId ? frame.querySelector<HTMLElement>(`[data-sf-block="${CSS.escape(pick.blockId)}"]`) : null;
   return byBlock ?? frame.querySelector<HTMLElement>(`[data-sf-section="${CSS.escape(pick.sectionId)}"]`);
 }
@@ -41,7 +104,7 @@ const same = (a: Box | null, b: Box | null) => (a === null || b === null ? a ===
  * above the page, so no section's overflow can clip them and they never change the page's own layout. The layer sits in the
  * preview window, which scrolls as one page, so a box only needs measuring again when something resizes or moves.
  */
-export function SelectionOverlay({ frame, selected, hover, labelFor, card, scale = 1 }: { frame: React.RefObject<HTMLElement | null>; selected: Pick | null; hover: Pick | null; labelFor?: (pick: Pick) => string; card?: CardTools | null; /** How much the preview is scaled (1 = 100%). The tags and the + bar are drawn at 1 / scale so they stay readable when the page is shrunk to fit. */ scale?: number }) {
+export function SelectionOverlay({ frame, selected, hover, labelFor, card, tools, menuAt, onMenuClose, press, scale = 1 }: { frame: React.RefObject<HTMLElement | null>; selected: Pick | null; hover: Pick | null; tools?: ElementTools | null; /** Where the right-click menu opens (the pointer, in the preview window), and how it closes. */ menuAt?: { x: number; y: number } | null; onMenuClose?: () => void; /** Where and on what the pointer was pressed on the page: a press that moves drags the selected element. */ press?: React.RefObject<PressPoint | null>; labelFor?: (pick: Pick) => string; card?: CardTools | null; /** How much the preview is scaled (1 = 100%). The tags and the + bar are drawn at 1 / scale so they stay readable when the page is shrunk to fit. */ scale?: number }) {
   // One screen pixel in the preview's own pixels.
   const u = 1 / Math.max(0.1, scale);
   const layer = useRef<HTMLDivElement>(null);
@@ -49,18 +112,18 @@ export function SelectionOverlay({ frame, selected, hover, labelFor, card, scale
   const [layerWidth, setLayerWidth] = useState(0);
   const cardKey = card ? `${card.sectionId}/${card.index}` : "";
 
-  const selectedKey = selected ? `${selected.sectionId}/${selected.blockId ?? ""}` : "";
-  const hoverKey = hover ? `${hover.sectionId}/${hover.blockId ?? ""}` : "";
+  const selectedKey = selected ? `${selected.sectionId}/${selected.blockId ?? ""}/${selected.part ?? ""}` : "";
+  const hoverKey = hover ? `${hover.sectionId}/${hover.blockId ?? ""}/${hover.part ?? ""}` : "";
 
   useEffect(() => {
     const frameEl = frame.current;
     const layerEl = layer.current;
     if (!frameEl || !layerEl) return;
     const win = frameEl.ownerDocument.defaultView;
-    const [sectionId, blockId] = selectedKey.split("/");
-    const [hoverSection, hoverBlock] = hoverKey.split("/");
-    const sel: Pick | null = selectedKey ? { sectionId, blockId: blockId || undefined } : null;
-    const hov: Pick | null = hoverKey && hoverKey !== selectedKey ? { sectionId: hoverSection, blockId: hoverBlock || undefined } : null;
+    const [sectionId, blockId, part] = selectedKey.split("/");
+    const [hoverSection, hoverBlock, hoverPart] = hoverKey.split("/");
+    const sel: Pick | null = selectedKey ? { sectionId, blockId: blockId || undefined, part: part || undefined } : null;
+    const hov: Pick | null = hoverKey && hoverKey !== selectedKey ? { sectionId: hoverSection, blockId: hoverBlock || undefined, part: hoverPart || undefined } : null;
     const [cardSection, cardIndex] = cardKey.split("/");
 
     const measure = () => {
@@ -157,7 +220,309 @@ export function SelectionOverlay({ frame, selected, hover, labelFor, card, scale
     <div ref={layer} aria-hidden style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 2147483000 }}>
       {outline(boxes.hover, hover, "hover")}
       {outline(boxes.selected, selected, "selected")}
+      {tools && selected && menuAt && onMenuClose ? <ContextMenu at={menuAt} tools={tools} frame={frame} layer={layer} onClose={onMenuClose} u={u} /> : null}
+      {tools && selected && !card && boxes.selected && boxes.selected.width > 0 ? <ElementBar box={boxes.selected} selected={selected} tools={tools} frame={frame} layer={layer} press={press} u={u} /> : null}
       {card && boxes.card && boxes.card.width > 0 ? <CardToolbar key={cardKey} box={boxes.card} layerWidth={layerWidth} tools={card} frame={frame} u={u} /> : null}
+    </div>
+  );
+}
+
+/** A pointer press on the page, kept until it is released: where it started, and the element under it. */
+export type PressPoint = { x: number; y: number; target: Element };
+
+type DropAt = { overId: string; placement: Placement; rect: DOMRect };
+
+/**
+ * Over the selected section or element: a small bar to move it (drag the handle onto another place of the page, or step it up or
+ * down), duplicate, copy, hide and remove it, without going to the list. While dragging, a blue line (or a dashed box, for "inside")
+ * shows where it would land. Only the bar takes clicks; the rest of the overlay lets them through.
+ */
+function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box; selected: Pick; tools: ElementTools; frame: React.RefObject<HTMLElement | null>; layer: React.RefObject<HTMLDivElement | null>; press?: React.RefObject<PressPoint | null>; u: number }) {
+  const [at, setAt] = useState<{ box: Box; line: "top" | "bottom" | "into" | "bar" } | null>(null);
+  const activeId = selected.blockId ?? selected.sectionId;
+  const isSection = !selected.blockId;
+
+  const begin = () => {
+    if (tools.disabled || tools.locked) return;
+    const frameEl = frame.current;
+    const layerEl = layer.current;
+    if (!frameEl || !layerEl) return;
+    const doc = frameEl.ownerDocument;
+    const mine = frameEl.querySelector(isSection ? `[data-sf-section="${CSS.escape(activeId)}"]` : `[data-sf-block="${CSS.escape(activeId)}"]`);
+    let last: DropAt | null = null;
+
+    const locate = (x: number, y: number): DropAt | null => {
+      // The page lives in the preview's own window, so its elements are not `instanceof` this window's HTMLElement.
+      for (const el of doc.elementsFromPoint(x, y) as HTMLElement[]) {
+        if (typeof el.closest !== "function" || !frameEl.contains(el)) continue;
+        // Never onto itself or something inside it.
+        if (mine && mine.contains(el)) return null;
+        const section = el.closest<HTMLElement>("[data-sf-section]");
+        const sectionId = section?.getAttribute("data-sf-section");
+        if (!section || !sectionId || !tools.sectionIds.includes(sectionId)) continue;
+        const blockEl = isSection ? null : el.closest<HTMLElement>("[data-sf-block]");
+        const target = blockEl && section.contains(blockEl) ? blockEl : section;
+        const overId = (target === section ? sectionId : target.getAttribute("data-sf-block")) ?? sectionId;
+        const rect = target.getBoundingClientRect();
+        const placement: Placement = !isSection && target === section ? "into" : y < rect.top + rect.height / 2 ? "before" : "after";
+        return { overId, placement, rect };
+      }
+      return null;
+    };
+
+    const move = (e: PointerEvent) => {
+      last = locate(e.clientX, e.clientY);
+      const origin = layerEl.getBoundingClientRect();
+      if (!last) return setAt(null);
+      const r = last.rect;
+      setAt({ box: { top: Math.round(r.top - origin.top), left: Math.round(r.left - origin.left), width: Math.round(r.width), height: Math.round(r.height) }, line: last.placement === "into" ? "into" : last.placement === "before" ? "top" : "bottom" });
+    };
+    const finish = (apply: boolean) => {
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("keydown", key, true);
+      setAt(null);
+      if (apply && last) tools.onDrop(activeId, last.overId, last.placement);
+    };
+    const up = () => finish(true);
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish(false);
+    };
+    doc.addEventListener("pointermove", move, true);
+    doc.addEventListener("pointerup", up, true);
+    doc.addEventListener("keydown", key, true);
+  };
+  // Dragging a part of a header (the logo, search, account, cart or wishlist) to another place in its row. The new places are worked out
+  // from where the parts are on screen now and handed over as CSS `order`s (see lib/editor/parts.ts), so no theme has to change.
+  const beginPart = () => {
+    if (tools.disabled || !selected.part) return;
+    const frameEl = frame.current;
+    const layerEl = layer.current;
+    if (!frameEl || !layerEl) return;
+    const doc = frameEl.ownerDocument;
+    const key = selected.part;
+    const sectionEl = frameEl.querySelector<HTMLElement>(`[data-sf-section="${CSS.escape(selected.sectionId)}"]`);
+    const rowOf = (el: HTMLElement): HTMLElement | null => {
+      let p = el.parentElement;
+      while (p && p.ownerDocument.defaultView?.getComputedStyle(p).display === "contents") p = p.parentElement;
+      return p;
+    };
+    const mine = partElement(frameEl, selected.sectionId, key);
+    const myRow = mine ? rowOf(mine) : null;
+    const group = () => HEADER_PARTS.map((p) => ({ key: p.key as string, el: partElement(frameEl, selected.sectionId, p.key) })).filter((p): p is { key: string; el: HTMLElement } => p.el !== null && p.key !== "logo" && rowOf(p.el) === myRow);
+    let drop: { orders: Record<string, number>; mark: { top: number; left: number; height: number } } | null = null;
+
+    const move = (e: PointerEvent) => {
+      drop = null;
+      const origin = layerEl.getBoundingClientRect();
+      if (key === "logo") {
+        // The logo goes to the start or the end of the header's row, by the side of the header the pointer is on.
+        const r = sectionEl?.getBoundingClientRect();
+        if (!r) return setAt(null);
+        const left = e.clientX < r.left + r.width / 2;
+        drop = { orders: { logo: left ? -PART_ORDER_LIMIT : PART_ORDER_LIMIT }, mark: { top: r.top - origin.top, left: (left ? r.left : r.right - 3 * u) - origin.left, height: r.height } };
+      } else {
+        for (const el of doc.elementsFromPoint(e.clientX, e.clientY) as HTMLElement[]) {
+          if (typeof el.closest !== "function" || !frameEl.contains(el)) continue;
+          const targetKey = el.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+          if (!targetKey || targetKey === key || !isHeaderPart(targetKey)) continue;
+          const members = group();
+          const target = members.find((m) => m.key === targetKey);
+          if (!target || !members.some((m) => m.key === key)) continue;
+          const rect = target.el.getBoundingClientRect();
+          const after = e.clientX > rect.left + rect.width / 2;
+          const ordered = members.slice().sort((a, b) => a.el.getBoundingClientRect().left - b.el.getBoundingClientRect().left).map((m) => m.key).filter((k) => k !== key);
+          ordered.splice(ordered.indexOf(targetKey) + (after ? 1 : 0), 0, key);
+          drop = { orders: Object.fromEntries(ordered.map((k, i) => [k, i - ordered.length])), mark: { top: rect.top - origin.top, left: (after ? rect.right : rect.left - 3 * u) - origin.left, height: rect.height } };
+          break;
+        }
+      }
+      if (!drop) return setAt(null);
+      setAt({ box: { top: drop.mark.top, left: drop.mark.left, width: 3 * u, height: drop.mark.height }, line: "bar" });
+    };
+    const finish = (apply: boolean) => {
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("keydown", keyDown, true);
+      setAt(null);
+      if (apply && drop) tools.onPartOrder(drop.orders);
+    };
+    const up = () => finish(true);
+    const keyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") finish(false);
+    };
+    doc.addEventListener("pointermove", move, true);
+    doc.addEventListener("pointerup", up, true);
+    doc.addEventListener("keydown", keyDown, true);
+  };
+  const startDrag = (event: React.PointerEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (selected.part) beginPart();
+    else begin();
+  };
+
+  // Dragging the element itself: a press on it that moves a few pixels starts the same drag as the handle, so a nav item (or any
+  // section or element) is picked up where it is, without going to the handle first.
+  const beginRef = useRef(begin);
+  beginRef.current = selected.part ? beginPart : begin;
+  const idRef = useRef({ activeId, isSection, part: selected.part, sectionId: selected.sectionId });
+  idRef.current = { activeId, isSection, part: selected.part, sectionId: selected.sectionId };
+  useEffect(() => {
+    const frameEl = frame.current;
+    if (!frameEl || !press || tools.disabled || tools.locked) return;
+    const doc = frameEl.ownerDocument;
+    const onMove = (e: PointerEvent) => {
+      const p = press.current;
+      if (!p || (e.buttons & 1) === 0 || Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return;
+      const { activeId: id, isSection: section, part, sectionId } = idRef.current;
+      const mine = part ? partElement(frameEl, sectionId, part) : frameEl.querySelector(section ? `[data-sf-section="${CSS.escape(id)}"]` : `[data-sf-block="${CSS.escape(id)}"]`);
+      if (!mine || !mine.contains(p.target)) return;
+      press.current = null;
+      beginRef.current();
+    };
+    doc.addEventListener("pointermove", onMove, true);
+    return () => doc.removeEventListener("pointermove", onMove, true);
+  }, [frame, press, tools.disabled, tools.locked]);
+
+  const above = box.top >= 34 * u;
+  // At the top of the page there is no room above, and inside a short element (the header) the bar would cover its items: put it just under.
+  const below = !above && box.height < 240 * u;
+  const button = (label: string, onClick: () => void, icon: React.ReactNode, opts: { off?: boolean; danger?: boolean; keepOn?: boolean } = {}) => (
+    <button key={label} type="button" aria-label={label} title={label} disabled={tools.disabled || opts.off} onClick={(e) => { e.stopPropagation(); onClick(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "transparent", color: opts.danger ? "#fecaca" : "#fff", opacity: tools.disabled || opts.off ? 0.35 : 1, cursor: tools.disabled || opts.off ? "not-allowed" : "pointer" }}>
+      {icon}
+    </button>
+  );
+  const ic = { size: 15, "aria-hidden": true } as const;
+  return (
+    <>
+      <div style={{ position: "absolute", top: above ? box.top - 34 * u : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+        {tools.sectionIds.length > 0 || selected.part ? <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
+          <GripVertical {...ic} />
+        </button> : null}
+        {tools.images.length > 0 ? button(tools.images.length > 1 ? "Change pictures" : "Change picture", tools.onOpenImages, <ImagePlus {...ic} />, { off: tools.locked }) : null}
+        {tools.images.length === 1 && tools.images[0].has ? button("Remove picture", () => tools.onRemoveImage(tools.images[0].key), <ImageOff {...ic} />, { danger: true, off: tools.locked }) : null}
+        {button("Move up", () => tools.onStep(-1), <ArrowUp {...ic} />, { off: !tools.canUp || tools.locked })}
+        {button("Move down", () => tools.onStep(1), <ArrowDown {...ic} />, { off: !tools.canDown || tools.locked })}
+        {button("Duplicate", tools.onDuplicate, <Copy {...ic} />, { off: tools.global })}
+        {button("Copy", tools.onCopy, <ClipboardCopy {...ic} />, { off: tools.global })}
+        {tools.canHide ? button(tools.hidden ? "Show" : "Hide", tools.onToggleHidden, tools.hidden ? <EyeOff {...ic} /> : <Eye {...ic} />, { off: tools.locked }) : null}
+        {tools.sectionIds.length > 0 ? (<button type="button" aria-pressed={tools.locked} aria-label={tools.locked ? "Unlock" : "Lock"} title={tools.locked && !tools.lockedOwn ? "Locked by the section around it. Unlock that section first." : tools.locked ? "Unlock" : "Lock"} disabled={tools.disabled || (tools.locked && !tools.lockedOwn)} onClick={(e) => { e.stopPropagation(); tools.onToggleLock(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: tools.locked ? "rgba(255,255,255,.28)" : "transparent", color: "#fff", opacity: tools.disabled || (tools.locked && !tools.lockedOwn) ? 0.5 : 1, cursor: tools.disabled || (tools.locked && !tools.lockedOwn) ? "not-allowed" : "pointer" }}>
+          {tools.locked ? <Lock {...ic} /> : <Unlock {...ic} />}
+        </button>) : null}
+        {button("Remove", tools.onRemove, <Trash2 {...ic} />, { danger: true, off: tools.locked || tools.global })}
+      </div>
+      {tools.canResize ? <ResizeHandles box={box} tools={tools} frame={frame} u={u} /> : null}
+      {at ? (
+        at.line === "bar" ? (
+          <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: 3 * u, height: at.box.height, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />
+        ) : at.line === "into" ? (
+          <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: at.box.width, height: at.box.height, boxSizing: "border-box", border: `${2 * u}px dashed ${BLUE}`, background: "rgba(37,99,235,.08)" }} />
+        ) : (
+          <div style={{ position: "absolute", top: (at.line === "top" ? at.box.top : at.box.top + at.box.height) - 1.5 * u, left: at.box.left, width: at.box.width, height: 3 * u, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />
+        )
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Drag handles on the right edge and the bottom edge of the selected element: the right one sets its maximum width, the bottom one its
+ * minimum height, on the device being previewed (the same two style controls as in the Style tab, so a drag and a typed number agree).
+ */
+function ResizeHandles({ box, tools, frame, u }: { box: Box; tools: ElementTools; frame: React.RefObject<HTMLElement | null>; u: number }) {
+  // Guides at a quarter, half, three quarters and the full width of the page; a width within a few pixels of one snaps to it.
+  const [guides, setGuides] = useState<{ x: number; snapped: boolean }[]>([]);
+  const start = (axis: "x" | "y") => (event: React.PointerEvent) => {
+    if (tools.disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const doc = frame.current?.ownerDocument;
+    if (!doc) return;
+    const from = axis === "x" ? event.clientX : event.clientY;
+    const size = axis === "x" ? box.width : box.height;
+    const frameBox = frame.current?.getBoundingClientRect();
+    const layerBox = frame.current?.parentElement?.getBoundingClientRect();
+    const snapTo = frameBox && axis === "x" ? [0.25, 0.5, 0.75, 1].map((f) => Math.round(frameBox.width * f)) : [];
+    const move = (e: PointerEvent) => {
+      let next = Math.round(size + ((axis === "x" ? e.clientX : e.clientY) - from));
+      const near = snapTo.find((g) => Math.abs(g - next) <= 8);
+      if (near !== undefined) next = near;
+      if (frameBox && layerBox && axis === "x") setGuides(snapTo.map((g) => ({ x: Math.round(frameBox.left - layerBox.left) + g, snapped: g === near })));
+      tools.onResize(axis === "x" ? { maxWidth: Math.max(120, Math.min(1920, next)) } : { minHeight: Math.max(0, Math.min(1200, next)) });
+    };
+    const done = () => {
+      doc.removeEventListener("pointermove", move, true);
+      doc.removeEventListener("pointerup", done, true);
+      setGuides([]);
+    };
+    doc.addEventListener("pointermove", move, true);
+    doc.addEventListener("pointerup", done, true);
+  };
+  const handle = (label: string, axis: "x" | "y", style: React.CSSProperties) => (
+    <button key={axis} type="button" aria-label={label} title={label} disabled={tools.disabled} onPointerDown={start(axis)} style={{ position: "absolute", pointerEvents: "auto", width: 12 * u, height: 12 * u, padding: 0, background: "#fff", border: `${2 * u}px solid ${BLUE}`, borderRadius: 3 * u, cursor: axis === "x" ? "ew-resize" : "ns-resize", touchAction: "none", ...style }} />
+  );
+  return (
+    <>
+      {guides.map((g) => (
+        <div key={g.x} style={{ position: "absolute", top: 0, bottom: 0, left: g.x, width: g.snapped ? 2 * u : u, background: g.snapped ? BLUE : "rgba(37,99,235,.35)", pointerEvents: "none" }} />
+      ))}
+      {handle("Drag to set the maximum width", "x", { top: box.top + box.height / 2 - 6 * u, left: box.left + box.width - 6 * u })}
+      {handle("Drag to set the minimum height", "y", { top: box.top + box.height - 6 * u, left: box.left + box.width / 2 - 6 * u })}
+    </>
+  );
+}
+
+/**
+ * The right-click menu of the selected section or element: the same actions as the bar, plus paste, copying a style onto another
+ * element and the lock. It opens where the pointer is, closes on a click elsewhere or Escape, and only draws inside the preview.
+ */
+function ContextMenu({ at, tools, frame, layer, onClose, u }: { at: { x: number; y: number }; tools: ElementTools; frame: React.RefObject<HTMLElement | null>; layer: React.RefObject<HTMLDivElement | null>; onClose: () => void; u: number }) {
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const doc = frame.current?.ownerDocument;
+    if (!doc) return;
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    doc.addEventListener("pointerdown", away, true);
+    doc.addEventListener("keydown", key, true);
+    return () => {
+      doc.removeEventListener("pointerdown", away, true);
+      doc.removeEventListener("keydown", key, true);
+    };
+  }, [frame, onClose]);
+  const origin = layer.current?.getBoundingClientRect();
+  if (!origin) return null;
+  const ic = { size: 14, "aria-hidden": true } as const;
+  const items: { label: string; icon: React.ReactNode; run: () => void; off?: boolean; danger?: boolean; divider?: boolean }[] = [
+    ...(tools.images.length > 0 ? [{ label: tools.images.length > 1 ? "Change pictures\u2026" : "Change picture\u2026", icon: <ImagePlus {...ic} />, run: tools.onOpenImages, off: tools.locked }] : []),
+    ...(tools.images.length === 1 && tools.images[0].has ? [{ label: "Remove picture", icon: <ImageOff {...ic} />, run: () => tools.onRemoveImage(tools.images[0].key), danger: true, off: tools.locked }] : []),
+    { label: "Move up", icon: <ArrowUp {...ic} />, run: () => tools.onStep(-1), off: !tools.canUp || tools.locked },
+    { label: "Move down", icon: <ArrowDown {...ic} />, run: () => tools.onStep(1), off: !tools.canDown || tools.locked },
+    { label: "Duplicate", icon: <Copy {...ic} />, run: tools.onDuplicate, off: tools.global, divider: true },
+    { label: "Copy", icon: <ClipboardCopy {...ic} />, run: tools.onCopy, off: tools.global },
+    { label: "Paste", icon: <ClipboardPaste {...ic} />, run: tools.onPaste, off: !tools.canPaste },
+    { label: "Copy style", icon: <Paintbrush {...ic} />, run: tools.onCopyStyle, divider: true },
+    { label: "Paste style", icon: <Paintbrush {...ic} />, run: tools.onPasteStyle, off: !tools.canPasteStyle },
+    ...(tools.canHide ? [{ label: tools.hidden ? "Show" : "Hide", icon: tools.hidden ? <EyeOff {...ic} /> : <Eye {...ic} />, run: tools.onToggleHidden, off: tools.locked, divider: true }] : []),
+    { label: tools.locked && !tools.lockedOwn ? "Locked by its section" : tools.locked ? "Unlock" : "Lock", icon: tools.locked ? <Lock {...ic} /> : <Unlock {...ic} />, run: tools.onToggleLock, off: tools.locked && !tools.lockedOwn, divider: !tools.canHide },
+    { label: "Remove", icon: <Trash2 {...ic} />, run: tools.onRemove, off: tools.locked || tools.global, danger: true },
+  ];
+  return (
+    <div ref={wrap} role="menu" aria-label={`${tools.label} actions`} style={{ position: "absolute", top: at.y - origin.top, left: at.x - origin.left, transform: `scale(${u})`, transformOrigin: "0 0", pointerEvents: "auto", width: 190, padding: 4, background: "#fff", color: "#111827", borderRadius: 8, boxShadow: "0 10px 30px rgba(0,0,0,.25)", border: "1px solid #e5e7eb", font: "500 13px/1.2 system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
+      {items.map((item) => (
+        <div key={item.label}>
+          {item.divider ? <div style={{ height: 1, background: "#e5e7eb", margin: "4px 2px" }} /> : null}
+          <button type="button" role="menuitem" disabled={tools.disabled || item.off} onClick={() => { item.run(); onClose(); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: 8, padding: "7px 8px", border: 0, borderRadius: 6, background: "transparent", color: item.danger ? "#b91c1c" : "inherit", opacity: tools.disabled || item.off ? 0.4 : 1, cursor: tools.disabled || item.off ? "not-allowed" : "pointer", textAlign: "left" }}>
+            {item.icon}
+            {item.label}
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

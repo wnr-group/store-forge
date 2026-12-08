@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { ROUTES } from "@/config/app";
 import { run } from "@/lib/actions/run";
-import { invoiceIdSchema, planChangeSchema, verifyPaymentSchema } from "@/lib/validations/billing";
+import { invoiceIdSchema, planChangeSchema, verifyPaymentSchema, verifySubscriptionSchema } from "@/lib/validations/billing";
 import { parseInput } from "@/lib/validations/parse";
-import { startInvoicePayment, startPlanChange, verifyInvoicePayment } from "@/services/billing.service";
+import { cancelSubscription, startInvoicePayment, startPlanChange, startSubscription, verifyInvoicePayment, verifySubscription } from "@/services/billing.service";
 
 // Tenant scope is NEVER an argument: billing.service resolves it from the validated session's Owner membership.
 // The amount is NEVER an argument either: the API takes it from the stored invoice.
@@ -39,5 +39,37 @@ export async function startPlanChangeAction(input: unknown) {
       return invoice;
     },
     { operation: "billing.plan.choose" },
+  );
+}
+
+/**
+ * The Owner chose a plan with automatic renewal. Returns only what Razorpay Checkout needs (the public key id and the subscription id).
+ * The price is never an argument, and nothing about the plan changes until Razorpay confirms the authorization and the first charge.
+ */
+export async function startSubscriptionAction(input: unknown) {
+  return run(() => startSubscription(parseInput(planChangeSchema, input)), { operation: "billing.subscription.start" });
+}
+
+/** Sends Razorpay's values to the API, which checks them with Razorpay. This reports the status; access follows Razorpay's verified events. */
+export async function verifySubscriptionAction(input: unknown) {
+  return run(
+    async () => {
+      const result = await verifySubscription(parseInput(verifySubscriptionSchema, input));
+      revalidatePath(ROUTES.billing);
+      return result;
+    },
+    { operation: "billing.subscription.verify" },
+  );
+}
+
+/** Stops automatic renewal at the end of the paid period. The plan keeps working until then. */
+export async function cancelSubscriptionAction() {
+  return run(
+    async () => {
+      const result = await cancelSubscription();
+      revalidatePath(ROUTES.billing);
+      return result;
+    },
+    { operation: "billing.subscription.cancel" },
   );
 }

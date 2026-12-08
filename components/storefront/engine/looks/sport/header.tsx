@@ -9,7 +9,9 @@ import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { cn } from "@/lib/utils";
-import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
+import { LogoLink, LogoLockup, LogoPicture, imageLogoStyle, readLogo } from "../../logo";
+import { blockMarkers } from "../../markers";
+import { HeaderPartsStyle } from "../../header-parts";
 import { resolveImage } from "../../ui";
 import type { SectionProps } from "..";
 import { SportMotion } from "./motion";
@@ -72,6 +74,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
   const logo = readLogo(node.settings, store.name);
+  const mobileSrc = resolveImage(node.settings?.logoMobileImage).url;
   const active = (url: string) => (url === "/" ? pathname === "/" : isShopUrl(url) ? pathname.startsWith("/products") : pathname.startsWith(url.replace(/#.*$/, "")));
   const iconBtn = cn("relative inline-flex size-11 items-center justify-center rounded-full text-primary transition-colors duration-200 hover:bg-[var(--surface)]", FOCUS);
   const countPill = "ml-1.5 inline-flex h-[26px] min-w-[26px] items-center justify-center rounded-full bg-[var(--surface)] px-2 text-[12px] font-semibold text-[var(--secondary-ink,var(--secondary))]";
@@ -89,19 +92,20 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
 
   return (
     <header className={cn("z-40 bg-background", sticky && "sticky top-0", showSeparator && "border-b border-border")} onMouseLeave={() => setMega(false)} {...sfProps}>
+      <HeaderPartsStyle settings={node.settings} />
       <SportMotion />
       <div className={cn(SHELL, "flex h-[60px] items-center gap-3 sm:gap-6 lg:h-[72px] lg:gap-10")}>
-        <Link href="/" aria-label={store.name} title={store.name} className={cn("flex shrink-0 items-center", FOCUS)}>
+        <LogoLink logo={logo} aria-label={store.name} title={store.name} className={cn("flex shrink-0 items-center", FOCUS)}>
           {logo.type !== "image" ? (
             <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain object-left lg:h-10" textClassName="text-[1.15rem] font-extrabold uppercase italic leading-none tracking-[-0.02em] text-primary sm:text-[1.5rem] lg:text-[1.75rem]" textStyle={HEADLINE_FONT} />
           ) : logoSrc ? (
-            <Image src={logoSrc} alt={store.name} width={logoWidth} height={48} className="h-8 object-contain object-left lg:h-10" style={imageLogoStyle(logo, logoWidth)} />
+            <LogoPicture src={logoSrc} mobileSrc={mobileSrc} alt={store.name} width={logoWidth} height={48} className="h-8 object-contain object-left lg:h-10" style={imageLogoStyle(logo, logoWidth)} />
           ) : (
             <span className="text-[1.15rem] font-extrabold uppercase italic leading-none tracking-[-0.02em] text-primary sm:text-[1.5rem] lg:text-[1.75rem]" style={HEADLINE_FONT}>
               {store.name}
             </span>
           )}
-        </Link>
+        </LogoLink>
 
         <nav aria-label="Main" className="mx-auto hidden h-full items-stretch gap-8 lg:flex xl:gap-10">
           {links.map((l) => {
@@ -111,6 +115,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
               <Link
                 key={l.id}
                 href={l.url}
+                {...blockMarkers(l.id, isPreview, node.blocks?.[l.id])}
                 onMouseEnter={() => setMega(isMega && collections.length > 0)}
                 onFocus={() => setMega(isMega && collections.length > 0)}
                 aria-expanded={isMega ? mega : undefined}
@@ -124,22 +129,22 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
         </nav>
 
         <div className="ml-auto flex items-center lg:ml-0 lg:gap-2">
-          <form action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} className={cn(search.pending && "opacity-70", "hidden h-11 w-[210px] items-center gap-3 rounded-full bg-[var(--surface)] px-4 text-primary focus-within:ring-2 focus-within:ring-primary/30 xl:flex 2xl:w-[260px]")}>
+          <form data-sf-part="search" action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} className={cn(search.pending && "opacity-70", "hidden h-11 w-[210px] items-center gap-3 rounded-full bg-[var(--surface)] px-4 text-primary focus-within:ring-2 focus-within:ring-primary/30 xl:flex 2xl:w-[260px]")}>
             <Search className="size-[19px] shrink-0 text-[var(--secondary-ink,var(--secondary))]" strokeWidth={1.75} aria-hidden />
             <input name="q" type="search" placeholder="Search products" aria-label="Search the store" className="min-w-0 flex-1 bg-transparent text-[15px] text-primary outline-none placeholder:text-muted-foreground" />
           </form>
-          <Link href="/search" aria-label="Search the store" className={cn(iconBtn, "xl:hidden")}>
+          <Link data-sf-part="search" href="/search" aria-label="Search the store" className={cn(iconBtn, "xl:hidden")}>
             <Search className="size-5" strokeWidth={1.75} aria-hidden />
           </Link>
           <AccountLink className={cn(iconBtn, "hidden sm:inline-flex")} iconClassName="size-5" strokeWidth={1.75} />
           {wishlist ? (
-            <Link href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "hidden sm:inline-flex")}>
+            <Link data-sf-part="wishlist" href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "hidden sm:inline-flex")}>
               <Heart className="size-5" strokeWidth={1.75} aria-hidden />
               {wishlist.ready && wishlist.count > 0 ? <span aria-hidden className="absolute right-1 top-1 flex size-[17px] items-center justify-center rounded-full bg-accent text-[10px] font-bold leading-none text-primary">{wishlist.count > 99 ? "99+" : wishlist.count}</span> : null}
             </Link>
           ) : null}
           {cart ? (
-            <button type="button" onClick={cart.openDrawer} aria-label={cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag"} className={cn("inline-flex h-11 items-center rounded-full pl-2.5 pr-1.5 text-primary transition-colors hover:bg-[var(--surface)]", FOCUS)}>
+            <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag"} className={cn("inline-flex h-11 items-center rounded-full pl-2.5 pr-1.5 text-primary transition-colors hover:bg-[var(--surface)]", FOCUS)}>
               <ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />
               <span aria-hidden className={countPill}>{cart.ready ? cart.count : 0}</span>
             </button>
@@ -187,7 +192,7 @@ export function SportHeader({ node, context, sectionId }: SectionProps) {
       {open ? (
         <nav id="storefront-menu" aria-label="Main" className="border-t border-border bg-background lg:hidden" onClick={() => setOpen(false)}>
           <div className={cn(SHELL, "flex flex-col py-3")}>
-            <form action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} onClick={(e) => e.stopPropagation()} className={cn(search.pending && "opacity-70", "mb-2 flex h-12 items-center gap-3 rounded-full bg-[var(--surface)] px-4")}>
+            <form data-sf-part="search" action={searchHref} method="get" role="search" onSubmit={search.onSubmit} aria-busy={search.pending} onClick={(e) => e.stopPropagation()} className={cn(search.pending && "opacity-70", "mb-2 flex h-12 items-center gap-3 rounded-full bg-[var(--surface)] px-4")}>
               <Search className="size-[18px] text-[var(--secondary-ink,var(--secondary))]" aria-hidden />
               <input name="q" type="search" placeholder="Search products" aria-label="Search the store" className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground" />
             </form>

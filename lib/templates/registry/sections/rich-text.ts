@@ -4,7 +4,7 @@ export const richTextSection: SectionDefinition = {
   type: "rich-text",
   name: "Rich Text",
   category: "Content",
-  accepts: ["heading", "text", "button"],
+  accepts: ["heading", "text", "button", "icon", "divider", "spacer", "video"],
   maxChildren: 10,
   settings: [
     {

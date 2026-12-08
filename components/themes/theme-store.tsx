@@ -28,6 +28,7 @@ import { PreviewLoader, useImagesReady } from "./preview-loader";
 import { PresetPicker } from "./preset-picker";
 import { PublishStatus, type DeployedDesign } from "./publish-status";
 import { DEVICES, groupsOf } from "./preview-shared";
+import { NavigablePreview } from "./preview-pages";
 import { ThemeFrame, type Device } from "./theme-frame";
 
 const PAGE_SIZE = 9;
@@ -362,6 +363,9 @@ function PreviewDialog({ slug, data, canManage, applying, isCurrent, onClose, on
   const theme = detail.data;
   const ready = useAfterOpen(slug !== null);
   const [imagesRef, imagesReady] = useImagesReady(Boolean(theme?.documents.index && ready), 9000);
+  // The pages a click on a link can open inside the preview.
+  const docs = useMemo(() => ({ index: theme?.documents.index as unknown as TemplateDocument | undefined, product: theme?.documents.product as unknown as TemplateDocument | undefined, collection: theme?.documents.collection as unknown as TemplateDocument | undefined }), [theme]);
+  const groups = useMemo(() => (theme ? groupsOf(theme.documents) : undefined), [theme]);
   return (
     <Dialog open={slug !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       {/* Fade only: no zoom, so the large preview does not scale in. */}
@@ -393,7 +397,7 @@ function PreviewDialog({ slug, data, canManage, applying, isCurrent, onClose, on
             // Keyed by theme only: changing the device just rescales the frame, it does not rebuild the whole page.
             <motion.div key={slug} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15 }} className={cn("relative mx-auto overflow-hidden rounded-md border bg-white shadow-sm", device === "desktop" ? "w-full" : device === "tablet" ? "w-[820px] max-w-full" : "w-[390px] max-w-full")}>
               <div ref={imagesRef}>
-                <ThemeFrame document={theme.documents.index as unknown as TemplateDocument} theme={theme.documents.theme_settings} groups={groupsOf(theme.documents)} data={data} device={device === "desktop" ? "desktop" : device} />
+                <NavigablePreview docs={docs} theme={theme.documents.theme_settings} groups={groups} data={data} device={device} />
               </div>
               <PreviewLoader ready={imagesReady} />
             </motion.div>

@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { startPlanChangeAction } from "@/app/(dashboard)/dashboard/billing/actions";
 import { effectiveInterval, hasYearlyOption, priceView, savingsPercent, type Interval } from "@/components/landing/pricing-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RECURRING_CONSENT } from "@/lib/billing/subscription";
 import { cn } from "@/lib/utils";
 import type { PublicPlan } from "@/services/public-plans.service";
-import { useInvoiceCheckout } from "./use-invoice-checkout";
+import { useSubscriptionCheckout } from "./use-subscription-checkout";
 
 /**
  * The plans an Owner can buy from the dashboard. Choosing one only asks the API for an invoice at the plan's own price; the plan applies
@@ -32,7 +31,7 @@ export function ChoosePlan({
 }) {
   const [interval, setInterval] = useState<Interval>("monthly");
   const [choosing, setChoosing] = useState<string | null>(null);
-  const { pay, error, clearError } = useInvoiceCheckout();
+  const { authorize, error, clearError } = useSubscriptionCheckout();
   const yearly = hasYearlyOption(plans);
   const bestSaving = Math.max(0, ...plans.map((p) => savingsPercent(p)));
 
@@ -40,13 +39,9 @@ export function ChoosePlan({
     setChoosing(plan.code);
     clearError();
     try {
-      const started = await startPlanChangeAction({ planCode: plan.code, interval: effectiveInterval(plan, interval) });
-      if (!started.ok || !started.data) {
-        toast.error(started.ok ? "Could not start the purchase. Please try again." : started.error);
-        return;
-      }
-      const outcome = await pay(started.data.id, started.data.number);
-      if (outcome === "paid") toast.success(`The ${plan.name} plan is active. Your features are unlocked.`);
+      // The Owner authorizes recurring payments in Razorpay's window. The plan switches on when Razorpay confirms the first charge, which
+      // the server learns from Razorpay itself; this screen never decides it.
+      await authorize({ planCode: plan.code, interval: effectiveInterval(plan, interval) });
     } finally {
       setChoosing(null);
     }
@@ -101,7 +96,7 @@ export function ChoosePlan({
           );
         })}
       </div>
-      <p className="text-xs text-muted-foreground">Taxes, if any, are added to the invoice. You see the exact total before you pay, and pay through Razorpay: your card or bank details never reach Kanova Store.</p>
+      <p className="text-xs text-muted-foreground">{RECURRING_CONSENT}</p>
       {error ? <p role="alert" className="text-sm text-error">{error}</p> : null}
     </div>
   );

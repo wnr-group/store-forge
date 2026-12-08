@@ -22,6 +22,10 @@ import { logoListSection } from "./sections/logo-list";
 
 // Block definitions (21 approved blocks)
 import { headingBlock } from "./blocks/heading";
+import { iconBlock } from "./blocks/icon";
+import { dividerBlock } from "./blocks/divider";
+import { spacerBlock } from "./blocks/spacer";
+import { videoBlock } from "./blocks/video";
 import { textBlock } from "./blocks/text";
 import { buttonBlock } from "./blocks/button";
 import { imageBlock } from "./blocks/image";
@@ -89,6 +93,10 @@ export function getRegistry(): ComponentRegistry {
       "collapsible-info": collapsibleInfoBlock,
       "social-share": socialShareBlock,
       "hero-slide": heroSlideBlock,
+      icon: iconBlock,
+      divider: dividerBlock,
+      spacer: spacerBlock,
+      video: videoBlock,
     },
   };
 }

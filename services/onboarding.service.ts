@@ -4,6 +4,7 @@ import {
   getSignupStatusApi,
   startSignupCheckoutApi,
   verifySignupPaymentApi,
+  verifySignupSubscriptionApi,
   type SignupInterval,
 } from "@/lib/api/endpoints/signup-api";
 import { requireUser } from "@/lib/auth/session";
@@ -35,4 +36,13 @@ export async function verifyCheckout(input: { razorpayOrderId: string; razorpayP
 export async function createStore(input: { storeName: string }) {
   await requireUser();
   return createSignupStoreApi(input);
+}
+
+/**
+ * Hands the recurring-payment authorization Razorpay returned to the API, which checks the signature and asks Razorpay itself. It only
+ * reports: the store step opens (`ready`) when Razorpay shows the authorization or first charge, never because the browser said so.
+ */
+export async function verifySubscription(input: { razorpayPaymentId: string; razorpaySubscriptionId: string; razorpaySignature: string }) {
+  await requireUser();
+  return verifySignupSubscriptionApi(input);
 }

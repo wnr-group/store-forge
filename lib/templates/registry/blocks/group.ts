@@ -3,7 +3,7 @@ import type { BlockDefinition } from "../../engine/descriptors";
 export const groupBlock: BlockDefinition = {
   type: "group",
   name: "Group Container",
-  accepts: ["heading", "text", "button", "image", "link", "social-link"],
+  accepts: ["heading", "text", "button", "image", "link", "social-link", "icon", "divider", "spacer", "video"],
   maxChildren: 20,
   settings: [
     {

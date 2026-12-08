@@ -4,13 +4,14 @@ import type { CapabilityId } from "../style";
 
 const caps = (...c: CapabilityId[]): readonly CapabilityId[] => c;
 
-const SECTION: ElementSpec = { capabilities: caps("fonts", "background", "spacing", "size", "border", "opacity", "visibility"), textScope: false };
+const SECTION: ElementSpec = { capabilities: caps("fonts", "background", "spacing", "size", "border", "opacity", "effects", "visibility"), textScope: false };
 /** A sticky header cannot be boxed, but its fonts can change: they travel as inherited variables. */
 const HEADER: ElementSpec = { capabilities: caps("fonts"), textScope: false };
-const TEXT: ElementSpec = { capabilities: caps("typography", "textColor", "background", "spacing", "border", "opacity", "visibility"), textScope: true };
-const CONTROL: ElementSpec = { capabilities: caps("typography", "textColor", "background", "spacing", "size", "border", "opacity", "visibility"), textScope: true };
+const TEXT: ElementSpec = { capabilities: caps("typography", "textColor", "background", "spacing", "border", "opacity", "effects", "visibility"), textScope: true };
+const CONTROL: ElementSpec = { capabilities: caps("typography", "textColor", "background", "spacing", "size", "border", "opacity", "effects", "visibility"), textScope: true };
 const CONTAINER: ElementSpec = CONTROL;
-const MEDIA: ElementSpec = { capabilities: caps("spacing", "size", "border", "opacity", "visibility"), textScope: false };
+const MEDIA: ElementSpec = { capabilities: caps("spacing", "size", "border", "opacity", "effects", "visibility"), textScope: false };
+const ICON: ElementSpec = { capabilities: caps("textColor", "spacing", "opacity", "effects", "visibility"), textScope: false };
 const MINIMAL: ElementSpec = { capabilities: caps("spacing", "visibility"), textScope: false };
 
 /** What each engine block type supports. A type missing here (or null) has no style controls. */
@@ -34,6 +35,10 @@ const BLOCKS: Record<string, ElementSpec | null> = {
   "variant-picker": MINIMAL,
   button: CONTROL,
   image: MEDIA,
+  icon: ICON,
+  divider: MINIMAL,
+  spacer: MINIMAL,
+  video: MEDIA,
   column: CONTAINER,
   group: CONTAINER,
   // Slide data read by the hero itself, not a block drawn on its own.

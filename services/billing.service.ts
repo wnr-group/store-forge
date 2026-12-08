@@ -3,12 +3,16 @@ import { cache } from "react";
 import {
   getMyBillingApi,
   getMyEntitlementsApi,
+  cancelSubscriptionApi,
   getMyInvoiceApi,
+  getMySubscriptionApi,
   getPlanChangeStateApi,
   listMyInvoicesApi,
   startInvoicePaymentApi,
   startPlanChangeApi,
+  startSubscriptionApi,
   verifyInvoicePaymentApi,
+  verifySubscriptionApi,
 } from "@/lib/api/endpoints/billing-api";
 import { requireActiveTenant } from "@/lib/tenant/context";
 
@@ -58,4 +62,26 @@ export async function getPlanChangeState() {
 export async function startPlanChange(input: { planCode: string; interval: "monthly" | "yearly" }) {
   const { tenant } = await requireActiveTenant("billing:manage");
   return startPlanChangeApi(tenant.id, input);
+}
+
+/** The organization's automatic renewal: status, next payment, what is left of the authorized payments. Owner only. */
+export async function getMySubscription() {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return getMySubscriptionApi(tenant.id);
+}
+
+/** Creates the Razorpay subscription for a plan; the Owner then authorizes it in Razorpay Checkout. The price is never an input. */
+export async function startSubscription(input: { planCode: string; interval: "monthly" | "yearly" }) {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return startSubscriptionApi(tenant.id, input);
+}
+
+export async function verifySubscription(input: { razorpayPaymentId: string; razorpaySubscriptionId: string; razorpaySignature: string }) {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return verifySubscriptionApi(tenant.id, input);
+}
+
+export async function cancelSubscription() {
+  const { tenant } = await requireActiveTenant("billing:manage");
+  return cancelSubscriptionApi(tenant.id);
 }
