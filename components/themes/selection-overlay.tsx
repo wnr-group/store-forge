@@ -45,6 +45,8 @@ export type ElementTools = {
   global: boolean;
   /** The element, or something around it, is locked: it cannot be moved, hidden or removed until it is unlocked. */
   locked: boolean;
+  /** The lock is on this very element (not only on a section around it): only then can it be taken off here. */
+  lockedOwn: boolean;
   canPaste: boolean;
   canPasteStyle: boolean;
   onPaste: () => void;
@@ -313,7 +315,9 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
         {button("Duplicate", tools.onDuplicate, <Copy {...ic} />, { off: tools.global })}
         {button("Copy", tools.onCopy, <ClipboardCopy {...ic} />, { off: tools.global })}
         {tools.canHide ? button(tools.hidden ? "Show" : "Hide", tools.onToggleHidden, tools.hidden ? <EyeOff {...ic} /> : <Eye {...ic} />, { off: tools.locked }) : null}
-        {button(tools.locked ? "Unlock" : "Lock", tools.onToggleLock, tools.locked ? <Unlock {...ic} /> : <Lock {...ic} />, { keepOn: true })}
+        <button type="button" aria-pressed={tools.locked} aria-label={tools.locked ? "Unlock" : "Lock"} title={tools.locked && !tools.lockedOwn ? "Locked by the section around it. Unlock that section first." : tools.locked ? "Unlock" : "Lock"} disabled={tools.disabled || (tools.locked && !tools.lockedOwn)} onClick={(e) => { e.stopPropagation(); tools.onToggleLock(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: tools.locked ? "rgba(255,255,255,.28)" : "transparent", color: "#fff", opacity: tools.disabled || (tools.locked && !tools.lockedOwn) ? 0.5 : 1, cursor: tools.disabled || (tools.locked && !tools.lockedOwn) ? "not-allowed" : "pointer" }}>
+          {tools.locked ? <Lock {...ic} /> : <Unlock {...ic} />}
+        </button>
         {button("Remove", tools.onRemove, <Trash2 {...ic} />, { danger: true, off: tools.locked || tools.global })}
       </div>
       {tools.canResize ? <ResizeHandles box={box} tools={tools} frame={frame} u={u} /> : null}
@@ -409,7 +413,7 @@ function ContextMenu({ at, tools, frame, layer, onClose, u }: { at: { x: number;
     { label: "Copy style", icon: <Paintbrush {...ic} />, run: tools.onCopyStyle, divider: true },
     { label: "Paste style", icon: <Paintbrush {...ic} />, run: tools.onPasteStyle, off: !tools.canPasteStyle },
     ...(tools.canHide ? [{ label: tools.hidden ? "Show" : "Hide", icon: tools.hidden ? <EyeOff {...ic} /> : <Eye {...ic} />, run: tools.onToggleHidden, off: tools.locked, divider: true }] : []),
-    { label: tools.locked ? "Unlock" : "Lock", icon: tools.locked ? <Unlock {...ic} /> : <Lock {...ic} />, run: tools.onToggleLock, divider: !tools.canHide },
+    { label: tools.locked && !tools.lockedOwn ? "Locked by its section" : tools.locked ? "Unlock" : "Lock", icon: tools.locked ? <Lock {...ic} /> : <Unlock {...ic} />, run: tools.onToggleLock, off: tools.locked && !tools.lockedOwn, divider: !tools.canHide },
     { label: "Remove", icon: <Trash2 {...ic} />, run: tools.onRemove, off: tools.locked || tools.global, danger: true },
   ];
   return (

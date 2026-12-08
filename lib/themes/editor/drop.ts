@@ -1,6 +1,7 @@
 import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import type { ComponentRegistry } from "@/lib/templates/engine/descriptors";
 import { canMove, findNode } from "@/lib/templates/engine/tree";
+import { isLockedAt, LOCKED_TARGET_MESSAGE } from "@/lib/editor/lock";
 import { whyNotInside } from "@/lib/themes/editor/clipboard";
 
 /**
@@ -71,6 +72,7 @@ export function planDrop(doc: TemplateDocument, activeId: string, overId: string
   const holder = findNode(doc, parentId);
   if (!holder) return { kind: "none" };
   if (moving.parentId !== parentId) {
+    if (isLockedAt(doc, parentId)) return { kind: "none", reason: LOCKED_TARGET_MESSAGE };
     const refusal = whyNotInside(registry, holder.node, holder.isSection, moving.node.type);
     if (refusal) return { kind: "none", reason: refusal };
   }

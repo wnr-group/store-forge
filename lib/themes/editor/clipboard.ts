@@ -2,6 +2,7 @@ import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import type { ComponentRegistry } from "@/lib/templates/engine/descriptors";
 import { addNode, countComponents, findNode, generateId, subtreeDepth } from "@/lib/templates/engine/tree";
 import { LIMITS } from "@/lib/templates/limits";
+import { isLockedAt, LOCKED_TARGET_MESSAGE, withoutLocks } from "@/lib/editor/lock";
 
 /**
  * Copy and paste of a section or a block. Plain data and pure functions (no React): the copy is a detached clone, a paste gives the
@@ -27,7 +28,7 @@ export type PasteResult = { ok: true; doc: TemplateDocument; id: string } | { ok
 /** A detached copy of a section or block (with everything inside it), or null when the id is not in the document. */
 export function copyNode(doc: TemplateDocument, nodeId: string): Clip | null {
   const loc = findNode(doc, nodeId);
-  return loc ? { kind: loc.isSection ? "section" : "block", node: JSON.parse(JSON.stringify(loc.node)) as ComponentNode } : null;
+  return loc ? { kind: loc.isSection ? "section" : "block", node: withoutLocks(JSON.parse(JSON.stringify(loc.node)) as ComponentNode) } : null;
 }
 
 function usedIds(doc: TemplateDocument): Set<string> {
@@ -60,7 +61,7 @@ function withFreshIds(node: ComponentNode, used: Set<string>): ComponentNode {
     blocks[id] = withFreshIds(child, used);
     order.push(id);
   }
-  return { ...node, settings: JSON.parse(JSON.stringify(node.settings ?? {})), blocks, block_order: order };
+  return withoutLocks({ ...node, settings: JSON.parse(JSON.stringify(node.settings ?? {})), blocks, block_order: order });
 }
 
 const sizeOf = (node: ComponentNode): number => 1 + (node.block_order ?? []).reduce((n, id) => n + (node.blocks?.[id] ? sizeOf(node.blocks[id]) : 0), 0);
@@ -81,6 +82,7 @@ export function pasteNode(doc: TemplateDocument, clip: Clip, targetId: string | 
     }
     const target = targetId ? findNode(doc, targetId) : null;
     if (!target) return { ok: false, reason: "Select a section to paste into." };
+    if (isLockedAt(doc, targetId!)) return { ok: false, reason: LOCKED_TARGET_MESSAGE };
     const refusal = whyNotInside(registry, target.node, target.isSection, clip.node.type);
     if (refusal) return { ok: false, reason: refusal };
     if (target.depth + 1 + subtreeDepth(clip.node) > LIMITS.maxBlockDepth) return { ok: false, reason: "That is nested too deeply here." };

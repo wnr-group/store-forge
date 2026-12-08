@@ -44,7 +44,7 @@ import {
 } from "@/lib/themes/editor/state";
 import { copyNode, clipboard, pasteNode, styleClipboard } from "@/lib/themes/editor/clipboard";
 import { saveToLibrary } from "@/lib/themes/editor/library";
-import { isLocked, LOCKED_MESSAGE } from "@/lib/editor/lock";
+import { isLocked, LOCKED_MESSAGE, withoutLocks } from "@/lib/editor/lock";
 import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
 import { parentOf, planDrop } from "@/lib/themes/editor/drop";
 import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
@@ -487,6 +487,9 @@ export function EditorShell({ init }: { init: EditorInit }) {
         if (!cur) return;
         try {
           const made = duplicateNode(cur.document as unknown as TemplateDocument, blockId, generateId, registry);
+          // The copy is not locked, even when the original is.
+          const copy = findTreeNode(made.doc, made.newId);
+          if (copy) Object.assign(copy.node, withoutLocks(copy.node));
           edit((s) => applyDocument(s, docId, made.doc, { docId, sectionId, blockId: made.newId }));
         } catch (error) {
           toast.message(error instanceof Error ? error.message.replace(/^Cannot [a-z ]+: /, "") : "That could not be duplicated.");
@@ -1099,6 +1102,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
       // A shared part (the header, the footer) is one section for the whole store: its elements move, but it is not duplicated or removed.
       global: pageId !== state.pageId && !blockId,
       locked: lockedIn(state, pageId, id),
+      lockedOwn: isLocked(blockId ? findTreeNode(pageDoc, blockId)?.node : section),
       canPaste: Boolean(copied),
       canPasteStyle: Boolean(copiedStyle),
       onPaste: () => actions.paste(pageId, copied?.kind === "section" ? null : blockId ? parent!.parentId : id),

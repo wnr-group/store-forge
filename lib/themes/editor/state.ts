@@ -2,7 +2,7 @@ import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import type { SectionDefinition, SettingDescriptor, ComponentRegistry } from "@/lib/templates/engine/descriptors";
 import { addNode, duplicateNode, findNode, generateId, moveNode, removeNode } from "@/lib/templates/engine/tree";
 import { whyNotInside } from "@/lib/themes/editor/clipboard";
-import { isLockedAt, LOCKED_SETTING_KEY } from "@/lib/editor/lock";
+import { isLockedAt, LOCKED_SETTING_KEY, withoutLocks } from "@/lib/editor/lock";
 import { isEmptyStyle, readStyle, STYLE_SETTING_KEY, withStyleValue, type StyleDevice, type StyleKey } from "@/lib/editor/style";
 import { readTextOverrides, TEXT_SETTING_KEY, withTextOverride, withTextStyle } from "@/lib/editor/text";
 import type { PartStyleKey } from "@/lib/editor/style";
@@ -192,6 +192,8 @@ export function duplicateSection(state: EditorState, docId: string, sectionId: s
   if (!current) return state;
   try {
     const { doc, newId } = duplicateNode(asPage(current), sectionId);
+    // The copy is not locked, even when the original is.
+    doc.sections[newId] = withoutLocks(doc.sections[newId]);
     return select({ ...state, docs: { ...state.docs, [docId]: { ...current, document: doc as unknown as Record<string, unknown> } } }, { docId, sectionId: newId });
   } catch {
     return state;

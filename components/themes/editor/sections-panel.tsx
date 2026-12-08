@@ -225,7 +225,7 @@ function SectionRow({ id, picked, onPick, node, docId, state, actions, sortable,
       { label: "Copy", icon: <ClipboardCopy {...ic} />, run: () => actions.copy(docId, id), off: disabled },
       { label: "Save as template\u2026", icon: <BookmarkPlus {...ic} />, run: () => { const label = window.prompt("Name this template", name); if (label !== null) actions.saveTemplate(docId, id, label); }, off: disabled },
     ] : []),
-    { label: locked ? "Unlock" : "Lock", icon: locked ? <Unlock {...ic} /> : <Lock {...ic} />, run: () => actions.toggleLock(docId, id), off: disabled, separatorBefore: canRemove },
+    { label: locked ? "Unlock" : "Lock", icon: locked ? <Lock {...ic} /> : <Unlock {...ic} />, run: () => actions.toggleLock(docId, id), off: disabled, separatorBefore: canRemove },
     ...(canRemove ? [{ label: "Remove", icon: <Trash2 {...ic} />, run: () => actions.remove(docId, id), off: disabled || locked, danger: true }] : []),
   ];
 
@@ -306,7 +306,7 @@ function BlockRow({ blockId, index, count, node, sectionLocked, sectionId, docId
     { label: "Duplicate", icon: <Copy {...ic} />, run: () => actions.duplicateBlock(docId, sectionId, blockId), off: disabled, separatorBefore: true },
     { label: "Copy", icon: <ClipboardCopy {...ic} />, run: () => actions.copy(docId, blockId), off: disabled },
     { label: "Save as template\u2026", icon: <BookmarkPlus {...ic} />, run: () => { const label = window.prompt("Name this template", caption || typeName); if (label !== null) actions.saveTemplate(docId, blockId, label); }, off: disabled },
-    { label: own ? "Unlock" : "Lock", icon: own ? <Unlock {...ic} /> : <Lock {...ic} />, run: () => actions.toggleLock(docId, blockId), off: disabled, separatorBefore: true },
+    { label: sectionLocked && !own ? "Locked by its section" : own ? "Unlock" : "Lock", icon: locked ? <Lock {...ic} /> : <Unlock {...ic} />, run: () => actions.toggleLock(docId, blockId), off: disabled || (sectionLocked && !own), separatorBefore: true },
     { label: "Remove", icon: <Trash2 {...ic} />, run: () => actions.removeBlock(docId, sectionId, blockId), off: disabled || locked, danger: true },
   ];
   return (

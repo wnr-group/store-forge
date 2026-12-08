@@ -29,4 +29,16 @@ export function isLockedAt(doc: TemplateDocument, nodeId: string): boolean {
   return false;
 }
 
+/** The same subtree with every lock taken off: a duplicate, a paste or a saved template starts unlocked, so it can be moved and removed. */
+export function withoutLocks<T extends ComponentNode>(node: T): T {
+    const settings = { ...(node.settings ?? {}) };
+    delete settings[LOCKED_SETTING_KEY];
+    const blocks: Record<string, ComponentNode> = {};
+    for (const [id, child] of Object.entries(node.blocks ?? {})) blocks[id] = withoutLocks(child);
+    return { ...node, settings, blocks };
+}
+
+/** Why something cannot be put into a locked section or element. */
+export const LOCKED_TARGET_MESSAGE = "This is locked, so nothing can be added to it. Unlock it first.";
+
 export const LOCKED_MESSAGE = "This is locked. Unlock it first to move, hide or remove it.";

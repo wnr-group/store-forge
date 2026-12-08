@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import { isLockedAt } from "@/lib/editor/lock";
 import { getRegistry } from "@/lib/templates/registry/index";
-import { createState, moveBlock, moveSection, removeBlock, removeSection, setLocked, setWholeStyle, toggleSection } from "@/lib/themes/editor/state";
+import { copyNode, pasteNode } from "@/lib/themes/editor/clipboard";
+import { planDrop } from "@/lib/themes/editor/drop";
+import { createState, duplicateSection, moveBlock, moveSection, removeBlock, removeSection, setLocked, setWholeStyle, toggleSection } from "@/lib/themes/editor/state";
 import { validateDocument } from "@/lib/templates/engine/validate";
 
 const registry = getRegistry();
@@ -41,5 +43,26 @@ describe("locks", () => {
     const good = doc();
     good.sections.a.settings._locked = true;
     expect(validateDocument("index", good, registry, { tenantId: "11111111-1111-4111-8111-111111111111" }).ok).toBe(true);
+  });
+  it("a duplicate, a paste or a saved copy is never born locked", () => {
+    const s = setLocked(setLocked(start(), "p", "a", undefined, true), "p", "a", "h1", true);
+    const d = s.docs.p.document as unknown as TemplateDocument;
+    const copied = copyNode(d, "a")!;
+    expect(JSON.stringify(copied.node)).not.toContain("_locked");
+    const pasted = pasteNode(d, copied, null, registry);
+    expect(pasted.ok && JSON.stringify(pasted.doc.sections[pasted.id])).not.toContain("_locked");
+    const dup = duplicateSection(s, "p", "a").docs.p.document as unknown as TemplateDocument;
+    const copyId = dup.order[1];
+    expect(copyId).not.toBe("a");
+    expect(JSON.stringify(dup.sections[copyId])).not.toContain("_locked");
+    expect(isLockedAt(dup, copyId)).toBe(false);
+  });
+  it("nothing can be dropped or pasted into a locked section", () => {
+    const d = setLocked(start(), "p", "b", undefined, true).docs.p.document as unknown as TemplateDocument;
+    const plan = planDrop(d, "t1", "b", "into", registry);
+    expect(plan.kind).toBe("none");
+    expect(plan.kind === "none" && plan.reason).toMatch(/locked/);
+    const paste = pasteNode(d, copyNode(d, "t1")!, "b", registry);
+    expect(paste.ok).toBe(false);
   });
 });
