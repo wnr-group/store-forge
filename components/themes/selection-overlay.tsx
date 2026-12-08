@@ -304,6 +304,8 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
   }, [frame, press, tools.disabled, tools.locked]);
 
   const above = box.top >= 34 * u;
+  // At the top of the page there is no room above, and inside a short element (the header) the bar would cover its items: put it just under.
+  const below = !above && box.height < 240 * u;
   const button = (label: string, onClick: () => void, icon: React.ReactNode, opts: { off?: boolean; danger?: boolean; keepOn?: boolean } = {}) => (
     <button key={label} type="button" aria-label={label} title={label} disabled={tools.disabled || opts.off} onClick={(e) => { e.stopPropagation(); onClick(); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "transparent", color: opts.danger ? "#fecaca" : "#fff", opacity: tools.disabled || opts.off ? 0.35 : 1, cursor: tools.disabled || opts.off ? "not-allowed" : "pointer" }}>
       {icon}
@@ -312,7 +314,7 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
   const ic = { size: 15, "aria-hidden": true } as const;
   return (
     <>
-      <div style={{ position: "absolute", top: above ? box.top - 34 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+      <div style={{ position: "absolute", top: above ? box.top - 34 * u : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
           <GripVertical {...ic} />
         </button>
