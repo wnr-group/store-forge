@@ -82,3 +82,46 @@ export function planDrop(doc: TemplateDocument, activeId: string, overId: string
   if (moving.parentId === parentId && (holder.node.block_order ?? []).indexOf(activeId) === toIndex) return { kind: "none" };
   return { kind: "block", parentId, toIndex };
 }
+
+export type InsertPlan = { kind: "block"; parentId: string; sectionId: string; toIndex: number } | { kind: "none"; reason?: string };
+
+/**
+ * Where a NEW element of `type` lands when it is dropped (or added) next to `overId`: the same places a dragged element may land,
+ * with the same rules about what a section or element takes and about locks.
+ */
+export function planInsert(doc: TemplateDocument, type: string, overId: string, placement: Placement, registry: ComponentRegistry): InsertPlan {
+  const order = doc.order ?? [];
+  let parentId: string;
+  let sectionId: string;
+  let toIndex: number;
+  if (placement === "into" || order.includes(overId)) {
+    const holder = findNode(doc, overId);
+    if (!holder) return { kind: "none" };
+    parentId = overId;
+    sectionId = order.includes(overId) ? overId : (parentOf(doc, overId)?.sectionId ?? overId);
+    toIndex = (holder.node.block_order ?? []).length;
+  } else {
+    const over = parentOf(doc, overId);
+    const siblings = over ? (findNode(doc, over.parentId)?.node.block_order ?? []) : [];
+    if (!over) return { kind: "none" };
+    parentId = over.parentId;
+    sectionId = over.sectionId;
+    const at = siblings.indexOf(overId);
+    toIndex = placement === "after" ? at + 1 : at;
+  }
+  const holder = findNode(doc, parentId);
+  if (!holder) return { kind: "none" };
+  if (isLockedAt(doc, parentId)) return { kind: "none", reason: LOCKED_TARGET_MESSAGE };
+  const refusal = whyNotInside(registry, holder.node, holder.isSection, type);
+  if (refusal) return { kind: "none", reason: refusal };
+  return { kind: "block", parentId, sectionId, toIndex };
+}
+
+/** The element types that may be added next to `overId` (what the "+" menu offers), the commonest first. */
+export function insertableTypes(doc: TemplateDocument, overId: string, placement: Placement, registry: ComponentRegistry): string[] {
+  const first = ["heading", "text", "button", "image", "divider", "spacer"];
+  const rank = (t: string) => (first.includes(t) ? first.indexOf(t) : first.length);
+  return Object.keys(registry.blocks)
+    .filter((t) => planInsert(doc, t, overId, placement, registry).kind === "block")
+    .sort((a, b) => rank(a) - rank(b));
+}

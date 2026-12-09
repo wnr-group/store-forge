@@ -248,11 +248,12 @@ export function toggleSection(state: EditorState, docId: string, sectionId: stri
   });
 }
 
-export function addBlock(state: EditorState, docId: string, sectionId: string, block: ComponentNode): { state: EditorState; id: string | null } {
+/** Adds an element to a section (at the end), or at `index` of `parentId` (an element that holds others) inside that section. */
+export function addBlock(state: EditorState, docId: string, sectionId: string, block: ComponentNode, index?: number, parentId: string = sectionId): { state: EditorState; id: string | null } {
   const current = state.docs[docId];
   if (!current) return { state, id: null };
   try {
-    const added = addNode(asPage(current), sectionId, block);
+    const added = addNode(asPage(current), parentId, block, index);
     return {
       id: added.id,
       state: select({ ...state, docs: { ...state.docs, [docId]: { ...current, document: added.doc as unknown as Record<string, unknown> } } }, { docId, sectionId, blockId: added.id }),

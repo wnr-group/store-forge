@@ -5,6 +5,7 @@ import { resolveImage } from "../../ui";
 import { SHELL } from "./shell";
 import type { SectionProps } from "..";
 import { DisplayHeading, Eyebrow } from "./eyebrow";
+import { HeroPanelSlider } from "./hero-panel-slider";
 
 /** The picture settings, in order: the large picture, then up to three small ones. */
 const PICTURE_SETTINGS = ["image", "image2", "image3", "image4"] as const;
@@ -31,6 +32,10 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
   const pictures = PICTURE_SETTINGS.map((key, i) => slidePictures[i] ?? resolveImage(node.settings?.[key]))
     .filter((p): p is { url: string; alt: string } => p.url !== null)
     .map((p, i) => ({ key: `pic-${i}`, src: p.url, alt: p.alt }));
+  // Two or more hero slides with a picture make the panel a slideshow of those pictures; fewer, and the panel is the still layout below.
+  const slideshow = slidePictures.length >= 2 ? slidePictures.slice(0, 10).map((p) => ({ src: p.url as string, alt: p.alt })) : null;
+  const seconds = Math.min(12, Math.max(3, Number(node.settings?.slideSeconds ?? 5)));
+  const autoplay = node.settings?.autoplay !== false;
   const ids = (node.block_order ?? Object.keys(blocks)).filter((id) => blocks[id]?.type !== "hero-slide");
   const isPreview = context.mode === "preview" || context.mode === "editor";
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
@@ -45,8 +50,8 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
 
   return (
     <section className={cn(SHELL, "pt-4 md:pt-6")} {...sfProps}>
-      <div className={cn("grid overflow-hidden rounded-[28px] bg-primary text-primary-foreground", main && "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]")}>
-        <div className={cn("flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:py-14 lg:px-14 lg:py-16", !main && "lg:py-20")}>
+      <div className={cn("grid overflow-hidden rounded-[28px] bg-primary text-primary-foreground", (main || slideshow) && "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]")}>
+        <div className={cn("flex flex-col justify-center gap-6 px-6 py-10 sm:px-10 md:py-14 lg:px-14 lg:py-16", !main && !slideshow && "lg:py-20")}>
           <Eyebrow tone="dark">{store.name}</Eyebrow>
           <DisplayHeading as="h1" tone="dark" className="text-[2.5rem] leading-[1.05] sm:text-5xl lg:text-[3.5rem]">
             {heading}
@@ -74,7 +79,11 @@ export function BoutiqueHero({ node, context, sectionId }: SectionProps) {
           ) : null}
         </div>
 
-        {main ? (
+        {slideshow ? (
+          <div className="p-3 sm:p-4 lg:p-5">
+            <HeroPanelSlider pictures={slideshow} seconds={seconds} autoplay={autoplay} />
+          </div>
+        ) : main ? (
           <div className={cn("grid gap-3 p-3 sm:p-4 lg:p-5", side.length > 0 ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]" : "grid-cols-1")}>
             <div className="relative aspect-[3/4] overflow-hidden rounded-[22px] bg-white/5 lg:aspect-auto lg:min-h-[28rem]">
               <Image src={main.src} alt={main.alt} fill priority sizes={side.length > 0 ? "(min-width: 1024px) 28vw, 60vw" : "(min-width: 1024px) 45vw, 100vw"} className="object-cover" />

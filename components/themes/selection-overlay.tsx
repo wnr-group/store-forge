@@ -1,7 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, ImageOff, ImagePlus, Lock, Paintbrush, Trash2, Unlock } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, ImageOff, ImagePlus, Lock, Paintbrush, Plus, Trash2, Unlock } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HEADER_PARTS, PART_ORDER_LIMIT, isHeaderPart } from "@/lib/editor/parts";
 import type { Placement } from "@/lib/themes/editor/drop";
 
@@ -71,9 +71,13 @@ export type ElementTools = {
   onToggleHidden: () => void;
   onRemove: () => void;
   onDrop: (activeId: string, overId: string, placement: Placement) => void;
+  /** The kinds of element that can be added next to the selection (heading, text ...), and the call that adds one where it is dropped. */
+  addTypes: { type: string; name: string }[];
+  onInsert: (type: string, overId: string, placement: Placement) => void;
 };
 
 const BLUE = "#2563eb";
+const DROP_EASE = "top 90ms ease-out, left 90ms ease-out, width 90ms ease-out, height 90ms ease-out";
 
 /** The element of a header part that is on screen (a part can be drawn twice: in the bar and in a phone menu). */
 export function partElement(frame: HTMLElement, sectionId: string, part: string): HTMLElement | null {
@@ -232,6 +236,15 @@ export type PressPoint = { x: number; y: number; target: Element };
 
 type DropAt = { overId: string; placement: Placement; rect: DOMRect };
 
+type Edges = { left: number; top: number; right: number; bottom: number };
+
+/** Where the bar and its menu may be drawn: the overlay's own box, cut to the preview window (both in the page's own pixels). */
+function fitEdges(layer: HTMLElement | null, el: HTMLElement): Edges {
+  const win = el.ownerDocument.defaultView;
+  const r = (layer ?? el.ownerDocument.documentElement).getBoundingClientRect();
+  return { left: Math.max(0, r.left), top: Math.max(0, r.top), right: Math.min(win?.innerWidth ?? r.right, r.right), bottom: Math.min(win?.innerHeight ?? r.bottom, r.bottom) };
+}
+
 /**
  * Over the selected section or element: a small bar to move it (drag the handle onto another place of the page, or step it up or
  * down), duplicate, copy, hide and remove it, without going to the list. While dragging, a blue line (or a dashed box, for "inside")
@@ -239,17 +252,40 @@ type DropAt = { overId: string; placement: Placement; rect: DOMRect };
  */
 function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box; selected: Pick; tools: ElementTools; frame: React.RefObject<HTMLElement | null>; layer: React.RefObject<HTMLDivElement | null>; press?: React.RefObject<PressPoint | null>; u: number }) {
   const [at, setAt] = useState<{ box: Box; line: "top" | "bottom" | "into" | "bar" } | null>(null);
+  // The small tag that follows the pointer while something is dragged, and the menu of elements that can be added.
+  const [ghost, setGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+  const [adding, setAdding] = useState(false);
+  // Where the "+" menu sits so that all of it is on screen: nudged sideways, opened upwards, or scrolled when the window is short.
+  const menuRef = useRef<HTMLDivElement>(null);
+  // The toolbar is kept inside what can be seen: pushed in from the edge it would run over, and wrapped onto a second row when the
+  // visible area is narrower than all its buttons. `h` is its height on the page, so a taller (wrapped) bar still sits clear above the element.
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barFit, setBarFit] = useState({ dx: 0, maxW: 0, h: 0 });
+  const [menuFit, setMenuFit] = useState({ dx: 0, up: false, maxH: 0, maxW: 0 });
   const activeId = selected.blockId ?? selected.sectionId;
   const isSection = !selected.blockId;
 
-  const begin = () => {
-    if (tools.disabled || tools.locked) return;
+  /** Picks up the selected element, or (with `newType`) a new element of that type that is not on the page yet. */
+  const begin = (newType?: string) => {
+    if (tools.disabled || (!newType && tools.locked)) return;
     const frameEl = frame.current;
     const layerEl = layer.current;
     if (!frameEl || !layerEl) return;
     const doc = frameEl.ownerDocument;
-    const mine = frameEl.querySelector(isSection ? `[data-sf-section="${CSS.escape(activeId)}"]` : `[data-sf-block="${CSS.escape(activeId)}"]`);
+    const win = doc.defaultView;
+    const asSection = isSection && !newType;
+    const mine = newType ? null : frameEl.querySelector<HTMLElement>(asSection ? `[data-sf-section="${CSS.escape(activeId)}"]` : `[data-sf-block="${CSS.escape(activeId)}"]`);
+    const label = newType ? (tools.addTypes.find((t) => t.type === newType)?.name ?? "Element") : tools.label;
     let last: DropAt | null = null;
+    let pointer: { x: number; y: number } | null = null;
+    let raf = 0;
+    // The element you hold fades where it stands, so you see what is moving and where it was.
+    const faded = mine ? { opacity: mine.style.opacity, transition: mine.style.transition } : null;
+    if (mine) {
+      mine.style.transition = "opacity 120ms ease-out";
+      mine.style.opacity = "0.35";
+    }
+    doc.documentElement.style.cursor = "grabbing";
 
     const locate = (x: number, y: number): DropAt | null => {
       // The page lives in the preview's own window, so its elements are not `instanceof` this window's HTMLElement.
@@ -260,37 +296,72 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
         const section = el.closest<HTMLElement>("[data-sf-section]");
         const sectionId = section?.getAttribute("data-sf-section");
         if (!section || !sectionId || !tools.sectionIds.includes(sectionId)) continue;
-        const blockEl = isSection ? null : el.closest<HTMLElement>("[data-sf-block]");
+        const blockEl = asSection ? null : el.closest<HTMLElement>("[data-sf-block]");
         const target = blockEl && section.contains(blockEl) ? blockEl : section;
         const overId = (target === section ? sectionId : target.getAttribute("data-sf-block")) ?? sectionId;
         const rect = target.getBoundingClientRect();
-        const placement: Placement = !isSection && target === section ? "into" : y < rect.top + rect.height / 2 ? "before" : "after";
+        const placement: Placement = !asSection && target === section ? "into" : y < rect.top + rect.height / 2 ? "before" : "after";
         return { overId, placement, rect };
       }
       return null;
     };
 
-    const move = (e: PointerEvent) => {
-      last = locate(e.clientX, e.clientY);
+    const refresh = () => {
+      if (!pointer) return;
+      last = locate(pointer.x, pointer.y);
       const origin = layerEl.getBoundingClientRect();
+      setGhost({ x: Math.round(pointer.x - origin.left), y: Math.round(pointer.y - origin.top), label });
       if (!last) return setAt(null);
       const r = last.rect;
       setAt({ box: { top: Math.round(r.top - origin.top), left: Math.round(r.left - origin.left), width: Math.round(r.width), height: Math.round(r.height) }, line: last.placement === "into" ? "into" : last.placement === "before" ? "top" : "bottom" });
     };
+    const move = (e: PointerEvent) => {
+      pointer = { x: e.clientX, y: e.clientY };
+      refresh();
+    };
+    // Near the top or bottom of the window the page scrolls by itself (faster the closer to the edge), so a far place is reachable in one drag.
+    const EDGE = 72;
+    const tick = () => {
+      if (pointer && win) {
+        const h = win.innerHeight;
+        const speed = pointer.y < EDGE ? -(1 - Math.max(0, pointer.y) / EDGE) : pointer.y > h - EDGE ? 1 - Math.max(0, h - pointer.y) / EDGE : 0;
+        if (speed !== 0) {
+          win.scrollBy(0, Math.round(speed * 22));
+          refresh();
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
     const finish = (apply: boolean) => {
+      cancelAnimationFrame(raf);
       doc.removeEventListener("pointermove", move, true);
       doc.removeEventListener("pointerup", up, true);
+      doc.removeEventListener("pointercancel", cancel, true);
       doc.removeEventListener("keydown", key, true);
+      win?.removeEventListener("blur", cancel);
+      doc.documentElement.style.cursor = "";
+      if (mine && faded) {
+        mine.style.opacity = faded.opacity;
+        mine.style.transition = faded.transition;
+      }
       setAt(null);
-      if (apply && last) tools.onDrop(activeId, last.overId, last.placement);
+      setGhost(null);
+      if (apply && last) {
+        if (newType) tools.onInsert(newType, last.overId, last.placement);
+        else tools.onDrop(activeId, last.overId, last.placement);
+      }
     };
     const up = () => finish(true);
+    const cancel = () => finish(false);
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") finish(false);
     };
     doc.addEventListener("pointermove", move, true);
     doc.addEventListener("pointerup", up, true);
+    doc.addEventListener("pointercancel", cancel, true);
     doc.addEventListener("keydown", key, true);
+    win?.addEventListener("blur", cancel);
   };
   // Dragging a part of a header (the logo, search, account, cart or wishlist) to another place in its row. The new places are worked out
   // from where the parts are on screen now and handed over as CSS `order`s (see lib/editor/parts.ts), so no theme has to change.
@@ -361,6 +432,67 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
     if (selected.part) beginPart();
     else begin();
   };
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!adding) {
+      setMenuFit((f) => (f.dx === 0 && !f.up && f.maxH === 0 && f.maxW === 0 ? f : { dx: 0, up: false, maxH: 0, maxW: 0 }));
+      return;
+    }
+    if (!menu) return;
+    // The bar is drawn at 1 / scale, so a length in the bar's own pixels is `u` page pixels.
+    const m = 10 * u;
+    const view = fitEdges(layer.current, menu);
+    const rect = menu.getBoundingClientRect();
+    const trigger = menu.parentElement?.getBoundingClientRect();
+    // Narrower than the menu: the menu gets as wide as there is room for. It stays tied to the button's right edge.
+    const width = Math.min(rect.width, view.right - view.left - 2 * m);
+    const right = rect.right;
+    const dxPage = right > view.right - m ? view.right - m - right : right - width < view.left + m ? view.left + m - (right - width) : 0;
+    const roomBelow = view.bottom - m - rect.top;
+    const roomAbove = trigger ? trigger.top - 6 * u - m - view.top : 0;
+    const up = rect.height > roomBelow && roomAbove > roomBelow;
+    setMenuFit({ dx: dxPage / u, up, maxH: Math.max(96, (up ? roomAbove : roomBelow) / u), maxW: Math.max(120, width / u) });
+  }, [adding, u, layer]);
+
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (!bar) return;
+    const m = 8 * u;
+    const view = fitEdges(layer.current, bar);
+    const maxW = Math.max(150, (view.right - view.left - 2 * m) / u);
+    const rect = bar.getBoundingClientRect();
+    // Where its right edge would be without the push (`dx` is already applied to what was measured).
+    const natural = rect.right - barFit.dx;
+    const right = Math.min(Math.max(natural, view.left + m + rect.width), view.right - m);
+    const next = { dx: Math.round(right - natural), maxW: Math.round(maxW), h: Math.round(rect.height) };
+    if (next.dx !== barFit.dx || next.maxW !== barFit.maxW || next.h !== barFit.h) setBarFit(next);
+  }, [u, layer, barFit, box.left, box.top, box.width, box.height, tools.images.length, tools.addTypes.length, tools.canHide, tools.sectionIds.length, selected.part]);
+
+  // A press on an entry of the "+" menu: a click adds it next to the selection, a drag carries it to any place on the page.
+  const pressAdd = (type: string) => (event: React.PointerEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const x = event.clientX;
+    const y = event.clientY;
+    const doc = event.currentTarget.ownerDocument;
+    const stop = () => {
+      doc.removeEventListener("pointermove", onMove, true);
+      doc.removeEventListener("pointerup", onUp, true);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - x, e.clientY - y) < 6) return;
+      stop();
+      setAdding(false);
+      begin(type);
+    };
+    const onUp = () => {
+      stop();
+      setAdding(false);
+      tools.onInsert(type, activeId, isSection ? "into" : "after");
+    };
+    doc.addEventListener("pointermove", onMove, true);
+    doc.addEventListener("pointerup", onUp, true);
+  };
 
   // Dragging the element itself: a press on it that moves a few pixels starts the same drag as the handle, so a nav item (or any
   // section or element) is picked up where it is, without going to the handle first.
@@ -385,7 +517,7 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
     return () => doc.removeEventListener("pointermove", onMove, true);
   }, [frame, press, tools.disabled, tools.locked]);
 
-  const above = box.top >= 34 * u;
+  const above = box.top >= (barFit.h || 30 * u) + 4 * u;
   // At the top of the page there is no room above, and inside a short element (the header) the bar would cover its items: put it just under.
   const below = !above && box.height < 240 * u;
   const button = (label: string, onClick: () => void, icon: React.ReactNode, opts: { off?: boolean; danger?: boolean; keepOn?: boolean } = {}) => (
@@ -396,10 +528,28 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
   const ic = { size: 15, "aria-hidden": true } as const;
   return (
     <>
-      <div style={{ position: "absolute", top: above ? box.top - 34 * u : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+      <div ref={barRef} style={{ position: "absolute", top: above ? box.top - ((barFit.h || 30 * u) + 4 * u) : below ? box.top + box.height + 6 * u : box.top + 6 * u, left: box.left + box.width + barFit.dx, transform: `translateX(-100%) scale(${u})`, transformOrigin: "100% 0", pointerEvents: "auto", display: "flex", flexWrap: "wrap", justifyContent: "flex-end", maxWidth: barFit.maxW || undefined, boxSizing: "border-box", alignItems: "center", gap: 1, padding: 2, background: BLUE, borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,.25)" }} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
         {tools.sectionIds.length > 0 || selected.part ? <button type="button" aria-label={`Drag ${tools.label} to another place`} title={tools.locked ? "Locked" : "Drag to move"} disabled={tools.disabled || tools.locked} onPointerDown={startDrag} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: "rgba(255,255,255,.18)", color: "#fff", cursor: tools.disabled ? "not-allowed" : "grab", touchAction: "none" }}>
           <GripVertical {...ic} />
         </button> : null}
+        {tools.addTypes.length > 0 && !selected.part ? (
+          <span style={{ position: "relative", display: "inline-flex" }}>
+            <button type="button" aria-label="Add an element" aria-expanded={adding} title="Add a heading, text or other element" disabled={tools.disabled} onClick={(e) => { e.stopPropagation(); setAdding((v) => !v); }} style={{ display: "grid", placeItems: "center", width: 26, height: 26, border: 0, borderRadius: 6, background: adding ? "rgba(255,255,255,.28)" : "transparent", color: "#fff", cursor: tools.disabled ? "not-allowed" : "pointer" }}>
+              <Plus {...ic} />
+            </button>
+            {adding ? (
+              <div ref={menuRef} role="menu" aria-label="Add an element" style={{ position: "absolute", ...(menuFit.up ? { bottom: "calc(100% + 6px)" } : { top: "calc(100% + 6px)" }), right: 0, transform: `translateX(${menuFit.dx}px)`, maxHeight: menuFit.maxH || undefined, overflowY: "auto", overscrollBehavior: "contain", zIndex: 1, width: 220, maxWidth: menuFit.maxW || undefined, boxSizing: "border-box", padding: 4, background: "#fff", color: "#0f172a", borderRadius: 10, boxShadow: "0 12px 32px rgba(0,0,0,.28)", font: "500 13px/1 system-ui, -apple-system, 'Segoe UI', sans-serif" }}>
+                <div style={{ padding: "4px 8px 6px", font: "600 11px/1 system-ui, sans-serif", color: "#64748b" }}>Click to add here, or drag onto the page</div>
+                {tools.addTypes.map((t) => (
+                  <button key={t.type} type="button" role="menuitem" onPointerDown={pressAdd(t.type)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAdding(false); tools.onInsert(t.type, activeId, isSection ? "into" : "after"); } }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 8px", border: 0, borderRadius: 6, background: "transparent", color: "inherit", textAlign: "left", cursor: "grab", touchAction: "none", font: "inherit" }} onMouseEnter={(e) => (e.currentTarget.style.background = "#eff6ff")} onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                    <GripVertical size={13} aria-hidden style={{ color: "#94a3b8" }} />
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </span>
+        ) : null}
         {tools.images.length > 0 ? button(tools.images.length > 1 ? "Change pictures" : "Change picture", tools.onOpenImages, <ImagePlus {...ic} />, { off: tools.locked }) : null}
         {tools.images.length === 1 && tools.images[0].has ? button("Remove picture", () => tools.onRemoveImage(tools.images[0].key), <ImageOff {...ic} />, { danger: true, off: tools.locked }) : null}
         {button("Move up", () => tools.onStep(-1), <ArrowUp {...ic} />, { off: !tools.canUp || tools.locked })}
@@ -412,14 +562,17 @@ function ElementBar({ box, selected, tools, frame, layer, press, u }: { box: Box
         </button>) : null}
         {button("Remove", tools.onRemove, <Trash2 {...ic} />, { danger: true, off: tools.locked || tools.global })}
       </div>
+      {ghost ? (
+        <div style={{ position: "absolute", top: ghost.y + 14 * u, left: ghost.x + 14 * u, transform: `scale(${u})`, transformOrigin: "0 0", padding: "5px 11px", background: BLUE, color: "#fff", borderRadius: 999, boxShadow: "0 8px 22px rgba(0,0,0,.3)", whiteSpace: "nowrap", font: "600 12px/16px system-ui, -apple-system, 'Segoe UI', sans-serif" }}>{ghost.label}</div>
+      ) : null}
       {tools.canResize ? <ResizeHandles box={box} tools={tools} frame={frame} u={u} /> : null}
       {at ? (
         at.line === "bar" ? (
           <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: 3 * u, height: at.box.height, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />
         ) : at.line === "into" ? (
-          <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: at.box.width, height: at.box.height, boxSizing: "border-box", border: `${2 * u}px dashed ${BLUE}`, background: "rgba(37,99,235,.08)" }} />
+          <div style={{ position: "absolute", top: at.box.top, left: at.box.left, width: at.box.width, height: at.box.height, boxSizing: "border-box", border: `${2 * u}px dashed ${BLUE}`, background: "rgba(37,99,235,.08)", transition: DROP_EASE }} />
         ) : (
-          <div style={{ position: "absolute", top: (at.line === "top" ? at.box.top : at.box.top + at.box.height) - 1.5 * u, left: at.box.left, width: at.box.width, height: 3 * u, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8)` }} />
+          <div style={{ position: "absolute", top: (at.line === "top" ? at.box.top : at.box.top + at.box.height) - 1.5 * u, left: at.box.left, width: at.box.width, height: 3 * u, background: BLUE, borderRadius: 2 * u, boxShadow: `0 0 0 ${u}px rgba(255,255,255,.8), 0 0 ${8 * u}px rgba(37,99,235,.55)`, transition: DROP_EASE }} />
         )
       ) : null}
     </>

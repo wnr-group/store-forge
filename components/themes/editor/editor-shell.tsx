@@ -48,7 +48,7 @@ import { ImagesDialog, type ImageSlot } from "./images-dialog";
 import { isLocked, LOCKED_MESSAGE, withoutLocks } from "@/lib/editor/lock";
 import { isHeaderPart, partLabel, type HeaderPartKey } from "@/lib/editor/parts";
 import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
-import { parentOf, planDrop } from "@/lib/themes/editor/drop";
+import { insertableTypes, parentOf, planDrop, planInsert } from "@/lib/themes/editor/drop";
 import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
 import { hasStoreProducts, previewData, type PreviewData, type PreviewMode } from "@/lib/themes/preview-data";
 import type { PickerProduct, PreviewStoreData, ProductPreview, RestoreResult, TemplateSummary, ThemeKind, ThemeRelease } from "@/lib/themes/types";
@@ -1167,6 +1167,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
         onToggleHidden: () => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, showKey, hidden ? undefined : selectedPart === "logo" ? "none" : false)),
         onRemove: () => {},
         onDrop: () => {},
+        addTypes: [],
+        onInsert: () => {},
       };
     }
     const blockId = selectedBlockId;
@@ -1212,6 +1214,17 @@ export function EditorShell({ init }: { init: EditorInit }) {
         if (plan.kind === "section") actions.move(pageId, activeId, plan.toIndex);
         else if (plan.kind === "block") actions.moveBlock(pageId, plan.parentId, activeId, plan.toIndex);
         else if (plan.reason) toast.message(plan.reason);
+      },
+      // New elements (a heading, a text box ...) go where they are dropped, or just after the selection from the "+" menu.
+      addTypes: insertableTypes(pageDoc, id, blockId ? "after" : "into", registry).map((type) => ({ type, name: registry.blocks[type]?.name ?? type })),
+      onInsert: (type, overId, placement) => {
+        const plan = planInsert(pageDoc, type, overId, placement, registry);
+        if (plan.kind !== "block") {
+          if (plan.reason) toast.message(plan.reason);
+          return;
+        }
+        const block = createBlockNode(type, registry);
+        if (block) edit((s) => addBlock(s, pageId, plan.sectionId, block, plan.toIndex, plan.parentId).state);
       },
     };
   })();

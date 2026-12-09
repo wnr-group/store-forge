@@ -115,5 +115,21 @@ export const heroSection: SectionDefinition = {
       default: null,
       help: "The third small picture of that panel. Up to four pictures show, and the panel fits itself to how many you add.",
     },
+    {
+      id: "autoplay",
+      type: "toggle",
+      label: "Slideshow moves by itself",
+      default: true,
+      help: "Maison: add two or more Hero slides (Add block) and the picture panel becomes a slideshow. Turn this off to let visitors move it with the arrows only.",
+    },
+    {
+      id: "slideSeconds",
+      type: "range",
+      label: "Seconds per picture",
+      default: 5,
+      min: 3,
+      max: 12,
+      visibleIf: { setting: "autoplay", eq: true },
+    },
   ],
 };

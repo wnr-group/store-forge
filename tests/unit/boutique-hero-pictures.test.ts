@@ -43,4 +43,18 @@ describe("Boutique (Maison) hero pictures", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("aspect-[3/4]"); // no empty picture panel either
   });
+  it("turns two or more slides into one slideshow panel with controls", () => {
+    const html = renderToStaticMarkup(createElement(BoutiqueHero, { node: hero({}, { a: slide("one"), b: slide("two"), c: slide("three") }), context: ctx }));
+    expect(html).toContain('aria-roledescription="carousel"');
+    expect(html).toContain("Next picture");
+    expect(html).toContain("Pause the slideshow");
+    expect((html.match(/aria-roledescription="slide"/g) ?? []).length).toBe(3);
+  });
+  it("keeps the still panel for a single slide, and offers no pause when autoplay is off", () => {
+    const one = renderToStaticMarkup(createElement(BoutiqueHero, { node: hero({}, { a: slide("one") }), context: ctx }));
+    expect(one).not.toContain("carousel");
+    const manual = renderToStaticMarkup(createElement(BoutiqueHero, { node: hero({ autoplay: false }, { a: slide("one"), b: slide("two") }), context: ctx }));
+    expect(manual).toContain("Next picture");
+    expect(manual).not.toContain("Pause the slideshow");
+  });
 });
