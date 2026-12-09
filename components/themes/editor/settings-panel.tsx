@@ -222,7 +222,7 @@ function ElementEditor({ docId, sectionId, blockId, section, node, disabled, pro
           {def && def.settings.length > 0 ? (
             <div className="space-y-4">
               {def.settings
-                .filter((d) => d.group !== CARD_SETTING_GROUP && isSettingVisible(d, { ...Object.fromEntries(def.settings.map((x) => [x.id, x.default])), ...node.settings }))
+                .filter((d) => d.group !== CARD_SETTING_GROUP && isSettingVisible(d, { ...Object.fromEntries(def.settings.map((x) => [x.id, x.default])), ...node.settings }, cardContext.look))
                 .map((d, i, shown) => (
                   <div key={`${docId}:${sectionId}:${blockId ?? ""}:${d.id}`} data-setting-id={d.id} className="rounded-md">
                     {/* A named group (the header's "Logo") gets a small heading where it starts. */}

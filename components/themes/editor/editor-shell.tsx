@@ -48,7 +48,7 @@ import { ImagesDialog, type ImageSlot } from "./images-dialog";
 import { isLocked, LOCKED_MESSAGE, withoutLocks } from "@/lib/editor/lock";
 import { isHeaderPart, partLabel, type HeaderPartKey } from "@/lib/editor/parts";
 import { duplicateNode, findNode as findTreeNode, generateId } from "@/lib/templates/engine/tree";
-import { parentOf, planDrop } from "@/lib/themes/editor/drop";
+import { insertableTypes, parentOf, planDrop, planInsert } from "@/lib/themes/editor/drop";
 import { ActionError, themeKeys, useDraftChecks, usePendingRestore, usePresentationList, usePublishPresentation, usePublishTheme, useResetPresentation, useTemplates } from "@/lib/themes/queries";
 import { hasStoreProducts, previewData, type PreviewData, type PreviewMode } from "@/lib/themes/preview-data";
 import type { PickerProduct, PreviewStoreData, ProductPreview, RestoreResult, TemplateSummary, ThemeKind, ThemeRelease } from "@/lib/themes/types";
@@ -1096,6 +1096,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
     : null;
   const pickedCollection = pickedCard?.collection ? (preview.collections.find((c) => c.id === pickedCard.collection) ?? null) : null;
   const cardKind = pickedSection ? cardKindOf(pickedSection.type) : null;
+  const hasPicture = (v: unknown) => Boolean(v && typeof v === "object" && ((v as { path?: unknown }).path || (v as { asset?: unknown }).asset));
   const [imagesOpen, setImagesOpen] = useState(false);
   // The pictures of the selected element: each of its image settings (a video slot is not a picture).
   const imageSlots: ImageSlot[] = (() => {
@@ -1105,9 +1106,28 @@ export function EditorShell({ init }: { init: EditorInit }) {
     if (!docOf || !section) return [];
     const node = selectedBlockId ? findTreeNode(docOf, selectedBlockId)?.node : section;
     if (!node) return [];
+    // A hero with two or more slides shows the pictures of those slides (a slideshow, or a slider), so those are the pictures offered
+    // here: what is uploaded is what the page shows. With one slide, that slide's picture takes the place of the hero's first picture
+    // and the other picture settings still count, so they are offered next to it.
+    let slidePictures: ImageSlot[] = [];
+    if (!selectedBlockId && node.type === "hero") {
+      const slideDescriptor = registry.blocks["hero-slide"]?.settings.find((d) => d.id === "image");
+      const slides = (node.block_order ?? []).filter((id) => node.blocks?.[id]?.type === "hero-slide" && node.blocks[id].settings?.mediaType !== "video");
+      if (slideDescriptor && slides.length > 0) {
+        slidePictures = slides.map((id, i) => ({ key: `${id}::image`, blockId: id, descriptor: { ...slideDescriptor, label: `Slide ${i + 1} picture` }, value: node.blocks[id].settings?.image }));
+        if (slides.length > 1) return slidePictures;
+      }
+    }
     const descriptors = (selectedBlockId ? registry.blocks[node.type] : registry.sections[node.type])?.settings ?? [];
-    return descriptors.filter((d) => d.type === "image" && d.id !== "video").map((d) => ({ descriptor: d, value: node.settings?.[d.id] }));
+    const own = descriptors.filter((d) => d.type === "image" && d.id !== "video" && (!d.lookIds || cardContext.look === undefined || d.lookIds.includes(cardContext.look)) && !(slidePictures.length > 0 && d.id === "image" && hasPicture(slidePictures[0].value))).map((d) => ({ key: d.id, descriptor: d, value: node.settings?.[d.id] }));
+    return [...slidePictures, ...own];
   })();
+  const hasSlidePictures = imageSlots.some((s) => s.blockId);
+  /** Sets or clears one picture: a slot of the hero's slides lives on that slide, any other in a setting of the selection. */
+  const setPicture = (docId: string, key: string, value: unknown) => {
+    const [slideId, setting] = key.includes("::") ? key.split("::") : [undefined, key];
+    edit((s) => setSetting(s, docId, selectedSectionId!, slideId ?? selectedBlockId ?? undefined, setting, value));
+  };
   // The pictures of the product page and of a collection banner are the product's and the collection's own, not a setting of the
   // section: from the preview they open the same editor as a card's picture, which uploads, replaces and removes them.
   const entityPictures: { label: string; open: () => void } | null = (() => {
@@ -1124,7 +1144,6 @@ export function EditorShell({ init }: { init: EditorInit }) {
     }
     return null;
   })();
-  const hasPicture = (v: unknown) => Boolean(v && typeof v === "object" && ((v as { path?: unknown }).path || (v as { asset?: unknown }).asset));
   const copied = useSyncExternalStore(clipboard.subscribe, clipboard.get, () => null);
   const copiedStyle = useSyncExternalStore(styleClipboard.subscribe, styleClipboard.get, () => null);
   // What the selected section or element can do from the preview: move (drag or step), duplicate, copy, paste, styles, lock, hide and remove.
@@ -1151,7 +1170,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
         lockedOwn: false,
         canPaste: false,
         canPasteStyle: false,
-        images: selectedPart === "logo" ? imageSlots.map((s) => ({ key: s.descriptor.id, label: s.descriptor.label, has: hasPicture(s.value) })) : [],
+        images: selectedPart === "logo" ? imageSlots.map((s) => ({ key: s.key, label: s.descriptor.label, has: hasPicture(s.value) })) : [],
         onOpenImages: () => setImagesOpen(true),
         onRemoveImage: (key) => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, key, undefined)),
         onPaste: () => {},
@@ -1167,6 +1186,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
         onToggleHidden: () => edit((s) => setSetting(s, pageId, selectedSectionId, undefined, showKey, hidden ? undefined : selectedPart === "logo" ? "none" : false)),
         onRemove: () => {},
         onDrop: () => {},
+        addTypes: [],
+        onInsert: () => {},
       };
     }
     const blockId = selectedBlockId;
@@ -1187,9 +1208,9 @@ export function EditorShell({ init }: { init: EditorInit }) {
       global: pageId !== state.pageId && !blockId,
       locked: lockedIn(state, pageId, id),
       // `has: false` keeps the one-click "Remove picture" for pictures that live in a setting: a product's photos are taken out in its editor.
-      images: entityPictures ? [{ key: "__entity", label: entityPictures.label, has: false }] : imageSlots.map((s) => ({ key: s.descriptor.id, label: s.descriptor.label, has: hasPicture(s.value) })),
+      images: entityPictures ? [{ key: "__entity", label: entityPictures.label, has: false }] : imageSlots.map((s) => ({ key: s.key, label: s.descriptor.label, has: hasPicture(s.value) })),
       onOpenImages: () => (entityPictures ? entityPictures.open() : setImagesOpen(true)),
-      onRemoveImage: (key) => edit((s) => setSetting(s, pageId, selectedSectionId, blockId ?? undefined, key, undefined)),
+      onRemoveImage: (key) => setPicture(pageId, key, undefined),
       lockedOwn: isLocked(blockId ? findTreeNode(pageDoc, blockId)?.node : section),
       canPaste: Boolean(copied),
       canPasteStyle: Boolean(copiedStyle),
@@ -1212,6 +1233,17 @@ export function EditorShell({ init }: { init: EditorInit }) {
         if (plan.kind === "section") actions.move(pageId, activeId, plan.toIndex);
         else if (plan.kind === "block") actions.moveBlock(pageId, plan.parentId, activeId, plan.toIndex);
         else if (plan.reason) toast.message(plan.reason);
+      },
+      // New elements (a heading, a text box ...) go where they are dropped, or just after the selection from the "+" menu.
+      addTypes: insertableTypes(pageDoc, id, blockId ? "after" : "into", registry).map((type) => ({ type, name: registry.blocks[type]?.name ?? type })),
+      onInsert: (type, overId, placement) => {
+        const plan = planInsert(pageDoc, type, overId, placement, registry);
+        if (plan.kind !== "block") {
+          if (plan.reason) toast.message(plan.reason);
+          return;
+        }
+        const block = createBlockNode(type, registry);
+        if (block) edit((s) => addBlock(s, pageId, plan.sectionId, block, plan.toIndex, plan.parentId).state);
       },
     };
   })();
@@ -1581,7 +1613,8 @@ export function EditorShell({ init }: { init: EditorInit }) {
         onClose={() => setImagesOpen(false)}
         slots={imageSlots}
         disabled={!canEdit}
-        onChange={(key, value) => edit((s) => setSetting(s, selectedDocId ?? state.pageId, selectedSectionId!, selectedBlockId ?? undefined, key, value))}
+        note={hasSlidePictures ? "These are the pictures of this hero's slides, the ones the page shows. Add or remove a slide from Add block." : undefined}
+        onChange={(slot, value) => setPicture(selectedDocId ?? state.pageId, slot.key, value)}
       />
 
       <DeploymentDialog

@@ -1,5 +1,6 @@
 import type { SectionDefinition, VisibilityCondition } from "../../engine/descriptors";
 import { FONT_KEYS, FONT_REGISTRY } from "../../engine/fonts";
+import { DEFAULT_NAV_STYLE, NAV_STYLE_HELP, NAV_STYLE_IDS, NAV_STYLE_LABELS } from "../../nav-style";
 
 /** Only shown while the logo is of that type; hidden settings keep their defaults. */
 const whenImage: VisibilityCondition = { setting: "logoType", in: ["image", "both"] };
@@ -319,6 +320,15 @@ export const headerSection: SectionDefinition = {
       default: false,
       group: "Header parts",
       help: "For themes whose header has no wishlist of its own. Themes that already show one ignore this.",
+    },
+    {
+      id: "navStyle",
+      type: "select",
+      label: "Navbar style",
+      default: DEFAULT_NAV_STYLE,
+      group: "Layout",
+      options: NAV_STYLE_IDS.map((id) => ({ label: NAV_STYLE_LABELS[id], value: id })),
+      help: NAV_STYLE_HELP,
     },
     {
       id: "menuAlignment",
