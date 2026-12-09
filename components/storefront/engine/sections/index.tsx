@@ -21,6 +21,8 @@ import { RelatedProductsSection } from "./related-products";
 import { PromotionalBannerSection } from "./promotional-banner";
 import { LogoListSection } from "./logo-list";
 import { lookSection } from "../looks";
+import { NavVariantHeader } from "../nav-variants";
+import { navStyleOf } from "@/lib/templates/nav-style";
 import { hasStyleOverrides, UNWRAPPED_SECTIONS } from "@/lib/editor/render";
 import { overrideValue } from "@/lib/editor/style";
 import { readTextOverrides } from "@/lib/editor/text";
@@ -79,7 +81,11 @@ export function renderSectionComponent(
   }
 
   // A theme's look may draw this section itself; every other section is the engine's own component.
-  const Component = lookSection(context.theme, node.type) ?? SECTION_COMPONENTS[node.type];
+  // A header with a chosen navbar style (not the theme's own) is drawn by the shared layouts, whatever the theme or look.
+  const Component =
+    node.type === "header" && navStyleOf(node.settings) !== "theme"
+      ? NavVariantHeader
+      : (lookSection(context.theme, node.type) ?? SECTION_COMPONENTS[node.type]);
 
   // AC-REN-014: Unknown component skipped publicly, warning in editor/preview
   if (!Component) {
