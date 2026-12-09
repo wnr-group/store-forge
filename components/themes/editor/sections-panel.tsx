@@ -1,6 +1,6 @@
 "use client";
 
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent, type Modifier } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, BookmarkPlus, ChevronDown, ChevronRight, ClipboardCopy, ClipboardPaste, Copy, Eye, EyeOff, GripVertical, Library, Lock, MoreHorizontal, Plus, Trash2, Unlock } from "lucide-react";
@@ -120,6 +120,17 @@ export function SectionsPanel({ state, groupIds, pageKind, actions, disabled, ca
   );
 }
 
+/** The dragged row only moves up and down, so it never wobbles sideways over the panel. */
+const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
+
+/** What the floating copy of a dragged row says: a section's name, or an element's text (else its type). */
+function dragLabel(doc: TemplateDocument, id: string): string {
+  const section = doc.sections[id];
+  if (section) return registry.sections[section.type]?.name ?? section.type;
+  const node = findNode(doc, id)?.node;
+  return (node ? captionOf(node) || registry.blocks[node.type]?.name : "") || "Element";
+}
+
 function Region({ region, state, actions, disabled, cardContext, libraryKey }: { region: Region; state: EditorState; actions: SectionActions; disabled: boolean; cardContext: CardContext; libraryKey?: string }) {
   const docId = region.docId!;
   const doc = state.docs[docId].document as unknown as TemplateDocument;
@@ -134,7 +145,20 @@ function Region({ region, state, actions, disabled, cardContext, libraryKey }: {
   const dndId = useId();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
+  const [dragging, setDragging] = useState<string | null>(null);
+  // A section row can be far taller than an element row (its elements sit inside it), so "nearest centre" picks the wrong row. A
+  // section is only compared with sections; an element is dropped on whatever row the pointer is over, nearest centre as a fallback.
+  const collide: CollisionDetection = (args) => {
+    const sectionDrag = order.includes(String(args.active.id));
+    const droppableContainers = sectionDrag ? args.droppableContainers.filter((c) => order.includes(String(c.id))) : args.droppableContainers;
+    const next = { ...args, droppableContainers };
+    const within = pointerWithin(next);
+    return within.length > 0 ? within : closestCenter(next);
+  };
+  const onDragStart = (event: DragStartEvent) => setDragging(String(event.active.id));
+
   const onDragEnd = (event: DragEndEvent) => {
+    setDragging(null);
     const { active, over } = event;
     if (!over || active.id === over.id) return;
     const activeId = String(active.id);
@@ -169,7 +193,7 @@ function Region({ region, state, actions, disabled, cardContext, libraryKey }: {
           <Button size="xs" variant="ghost" onClick={() => setPicked([])}>Clear</Button>
         </div>
       ) : null}
-      <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext id={dndId} sensors={sensors} collisionDetection={collide} modifiers={[verticalOnly]} onDragStart={onDragStart} onDragCancel={() => setDragging(null)} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy} disabled={!region.editable || disabled}>
           <ul className="space-y-0.5">
             {order.map((id) => (
@@ -177,6 +201,10 @@ function Region({ region, state, actions, disabled, cardContext, libraryKey }: {
             ))}
           </ul>
         </SortableContext>
+        {/* The row you hold is a light copy that follows the pointer; the real one stays in the list as a faded gap. */}
+        <DragOverlay dropAnimation={{ duration: 180, easing: "cubic-bezier(0.2, 0, 0, 1)" }}>
+          {dragging ? <div className="flex cursor-grabbing items-center gap-2 rounded-lg bg-card px-2.5 py-2 text-sm font-medium shadow-xl ring-1 ring-primary/50"><GripVertical className="size-4 text-muted-foreground" aria-hidden />{dragLabel(doc, dragging)}</div> : null}
+        </DragOverlay>
       </DndContext>
       {order.length === 0 ? <p className="px-1 py-2 text-xs text-muted-foreground">Nothing here yet.</p> : null}
       {region.editable ? (
@@ -231,7 +259,7 @@ function SectionRow({ id, picked, onPick, node, docId, state, actions, sortable,
 
   if (!node) return null;
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group/row rounded-lg transition-colors", picked && "ring-2 ring-primary/60", selected ? "bg-primary/10" : "hover:bg-muted/70", isDragging && "z-10 bg-card opacity-90 shadow-lg ring-1 ring-border")}>
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group/row rounded-lg transition-colors", picked && "ring-2 ring-primary/60", selected ? "bg-primary/10" : "hover:bg-muted/70", isDragging && "opacity-40")}>
       <div className="relative flex items-center gap-0.5 p-1">
         {sortable ? (
           <button type="button" className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/60 hover:bg-muted hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed" aria-label={`Drag ${name} to reorder`} disabled={disabled} {...attributes} {...listeners}>
@@ -310,7 +338,7 @@ function BlockRow({ blockId, index, count, node, sectionLocked, sectionId, docId
     { label: "Remove", icon: <Trash2 {...ic} />, run: () => actions.removeBlock(docId, sectionId, blockId), off: disabled || locked, danger: true },
   ];
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group/block flex items-center gap-0.5 rounded-md px-1", selected ? "bg-primary/15 text-primary" : "hover:bg-muted", isDragging && "z-10 bg-card opacity-90 shadow-lg ring-1 ring-primary/40")}>
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("group/block flex items-center gap-0.5 rounded-md px-1", selected ? "bg-primary/15 text-primary" : "hover:bg-muted", isDragging && "opacity-40")}>
       <button type="button" className="flex size-5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground/50 hover:text-foreground active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-40" aria-label={`Drag ${caption || typeName} to reorder or move to another section`} disabled={disabled || locked} {...attributes} {...listeners}>
         <GripVertical className="size-3.5" aria-hidden />
       </button>
