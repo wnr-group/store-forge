@@ -99,14 +99,21 @@ export const heroSection: SectionDefinition = {
       type: "image",
       label: "Second picture",
       default: null,
-      help: "For themes with a picture panel beside the heading (such as Maison): the first small picture. Leave it empty to show a collection's picture instead.",
+      help: "For themes with a picture panel beside the heading (such as Maison): the first small picture. Leave it empty to show fewer pictures.",
     },
     {
       id: "image3",
       type: "image",
       label: "Third picture",
       default: null,
-      help: "The second small picture of that panel. Leave it empty to show a collection's picture instead.",
+      help: "The second small picture of that panel. Leave it empty to show fewer pictures.",
+    },
+    {
+      id: "image4",
+      type: "image",
+      label: "Fourth picture",
+      default: null,
+      help: "The third small picture of that panel. Up to four pictures show, and the panel fits itself to how many you add.",
     },
   ],
 };

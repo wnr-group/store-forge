@@ -25,4 +25,22 @@ describe("Boutique (Maison) hero pictures", () => {
     expect(out).not.toContain("clip.webp");
     expect(out).toContain("fallback.webp");
   });
+  it("shows up to four pictures from the settings and never more", () => {
+    const out = sources(hero({ image: pic("a"), image2: pic("b"), image3: pic("c"), image4: pic("d") })).join(" ");
+    for (const name of ["a", "b", "c", "d"]) expect(out).toContain(`/${name}.webp`);
+  });
+  it("closes up the gaps: a removed picture is not replaced by anything", () => {
+    const out = sources(hero({ image: pic("a"), image3: pic("c") })).join(" ");
+    expect(out).toContain("/a.webp");
+    expect(out).toContain("/c.webp");
+    expect(out.match(/\.webp/g)).toHaveLength(2);
+  });
+  it("never borrows a collection's picture when the hero has none", () => {
+    const withCollections = { ...ctx, collections: [{ slug: "x", name: "X", image_path: "tenant/x.webp" }, { slug: "y", name: "Y", image_path: "tenant/y.webp" }] } as unknown as RenderContext;
+    const html = renderToStaticMarkup(createElement(BoutiqueHero, { node: hero({}), context: withCollections }));
+    expect(html).not.toContain("x.webp");
+    expect(html).not.toContain("y.webp");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("aspect-[3/4]"); // no empty picture panel either
+  });
 });
