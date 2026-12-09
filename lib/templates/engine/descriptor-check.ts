@@ -128,7 +128,10 @@ export function assertValidDescriptors(descriptors: readonly SettingDescriptor[]
 export function isSettingVisible(
   descriptor: SettingDescriptor,
   values: Readonly<Record<string, unknown>> | null | undefined,
+  look?: string,
 ): boolean {
+  // A setting only some looks draw is hidden for the others (when the look is known).
+  if (look !== undefined && descriptor.lookIds && !descriptor.lookIds.includes(look)) return false;
   const cond = descriptor.visibleIf;
   if (cond === undefined) return true;
   const own = values ?? {};
