@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { StoreLink as Link, useStorePathname } from "@/components/storefront/store-link";
-import { ArrowRight, Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { ArrowRight, Heart, Menu, Search, ShoppingCart, X } from "lucide-react";
 import { SearchButton, SearchField } from "@/components/storefront/search-overlay";
 import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
@@ -72,7 +72,7 @@ export function NavVariantHeader({ node, context, sectionId }: Props) {
   // Only the "scroll" layout reacts to the page scrolling.
   useEffect(() => {
     if (style !== "scroll") return;
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled((was) => (was ? window.scrollY > 4 : window.scrollY > 40));
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -102,7 +102,7 @@ export function NavVariantHeader({ node, context, sectionId }: Props) {
 
   const cartButton = cart ? (
     <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Cart"} className={iconBtn}>
-      <ShoppingBag className="size-5" strokeWidth={1.6} aria-hidden />
+      <ShoppingCart className="size-5" strokeWidth={1.6} aria-hidden />
       {cartCount > 0 ? <span aria-hidden className={badge}>{cartCount > 99 ? "99+" : cartCount}</span> : null}
     </button>
   ) : null;
@@ -176,32 +176,38 @@ export function NavVariantHeader({ node, context, sectionId }: Props) {
     );
   }
 
-  // ---- Shrinks on scroll: roomy at the top, compact and frosted once the page scrolls --------------------------------
+  // ---- Editorial, shrinks on scroll: logo centred above a ruled row of links; once scrolled it folds into one frosted bar --
   if (style === "scroll") {
+    const sideIcons = (
+      <>
+        {searchIcon}
+        {wishlistLink}
+      </>
+    );
     return (
-      <header className={cn("z-40 transition-[background-color,box-shadow,backdrop-filter] duration-500 motion-reduce:transition-none", sticky && "sticky top-0", compact ? "bg-background/80 shadow-md backdrop-blur-lg" : cn("bg-background", showSeparator && "border-b border-border"))} {...sfProps}>
+      <header className={cn("z-40 transition-[background-color,box-shadow,backdrop-filter] duration-500 motion-reduce:transition-none", sticky && "sticky top-0", compact ? "bg-background/80 shadow-[0_8px_30px_-18px_rgb(0_0_0/0.4)] backdrop-blur-lg" : cn("bg-background", showSeparator && "border-b border-border"))} {...sfProps}>
         <HeaderPartsStyle settings={node.settings} />
-        <div className={cn(CONTAINER, "flex items-center justify-between gap-4 transition-[padding] duration-500 motion-reduce:transition-none", compact ? "py-2.5 md:py-3" : "py-4 md:py-6")}>
-          {mark}
+        <div className={cn(CONTAINER, "grid items-center gap-x-4 transition-[padding] duration-500 motion-reduce:transition-none", compact ? "grid-cols-[auto_1fr_auto] py-2.5" : "grid-cols-[auto_1fr_auto] py-3 md:grid-cols-[1fr_auto_1fr] md:py-5")}>
+          {!compact ? <div className="hidden items-center gap-0.5 md:flex">{sideIcons}</div> : null}
+          <div className={cn(!compact && "md:col-start-2 md:row-start-1 md:justify-self-center")}>{mark}</div>
           {links.length > 0 ? (
-            <nav aria-label="Main" className={cn("hidden items-center gap-5 md:flex lg:gap-8", menuAlignment === "center" ? "mx-auto" : menuAlignment === "right" ? "ml-auto" : "mr-auto md:ml-8")}>
+            <nav aria-label="Main" className={cn("hidden items-center md:flex", compact ? "justify-center gap-7 lg:gap-9" : "col-span-3 row-start-2 mt-4 justify-center gap-10 border-t border-border/70 pt-3.5")}>
               {links.map((l) => (
-                <Link key={l.id} href={l.url} {...linkMarks(l)} aria-current={isOn(l.url) ? "page" : undefined} className={cn("group flex flex-col gap-0.5 text-sm text-foreground/80 transition-colors hover:text-foreground", FOCUS)}>
+                <Link key={l.id} href={l.url} {...linkMarks(l)} aria-current={isOn(l.url) ? "page" : undefined} className={cn("group relative py-1 text-[13px] font-medium uppercase tracking-[0.14em] text-foreground/70 transition-colors hover:text-foreground", isOn(l.url) && "text-foreground", FOCUS)}>
                   {l.label}
-                  <span aria-hidden className={cn("h-0.5 bg-current transition-all duration-300 group-hover:w-full motion-reduce:transition-none", isOn(l.url) ? "w-full" : "w-0")} />
+                  <span aria-hidden className={cn("absolute inset-x-0 -bottom-0.5 h-px origin-left bg-current transition-transform duration-300 group-hover:scale-x-100 motion-reduce:transition-none", isOn(l.url) ? "scale-x-100" : "scale-x-0")} />
                 </Link>
               ))}
             </nav>
           ) : (
-            <span className="mr-auto" />
+            <span aria-hidden />
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
-            {searchIcon}
-            {wishlistLink}
+          <div className={cn("flex items-center justify-self-end gap-0.5", !compact && "md:col-start-3 md:row-start-1")}>
+            <span className={cn("contents", !compact && "md:hidden")}>{sideIcons}</span>
             {account}
             {cartButton}
             {cta ? (
-              <Link href={cta.url} {...linkMarks(cta)} className={cn("ml-3 hidden whitespace-nowrap rounded-full bg-foreground px-6 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-85 md:inline-block", FOCUS)}>
+              <Link href={cta.url} {...linkMarks(cta)} className={cn("ml-3 hidden whitespace-nowrap rounded-none border border-foreground bg-foreground px-6 py-2.5 text-[13px] font-medium uppercase tracking-[0.12em] text-background transition-colors hover:bg-transparent hover:text-foreground md:inline-block", FOCUS)}>
                 {cta.label}
               </Link>
             ) : null}
@@ -213,41 +219,50 @@ export function NavVariantHeader({ node, context, sectionId }: Props) {
     );
   }
 
-  // ---- Classic with search: logo | links + search field + cart count + sign-in ---------------------------------------
+  // ---- Marketplace, two tiers: logo + wide search + labelled account/cart, over a tinted strip of links --------------------
   return (
     <header className={cn("z-40 bg-background", sticky && "sticky top-0", showSeparator && "border-b border-border")} {...sfProps}>
       <HeaderPartsStyle settings={node.settings} />
-      <div className={cn(CONTAINER, "flex h-16 items-center justify-between gap-4 lg:h-[72px]")}>
+      <div className={cn(CONTAINER, "flex h-16 items-center gap-4 lg:h-[76px] lg:gap-8")}>
         {mark}
-        <div className="ml-auto flex items-center gap-5 lg:gap-8">
-          {links.length > 0 ? (
-            <nav aria-label="Main" className="hidden items-center gap-6 md:flex lg:gap-8">
+        <span data-sf-part="search" className="contents">
+          <div className="hidden min-w-0 flex-1 md:block md:max-w-xl lg:mx-auto lg:max-w-2xl"><SearchField className="w-full [&_form]:h-11 [&_form]:bg-muted/60 [&_form]:border-transparent" /></div>
+          <SearchButton className={cn(iconBtn, "ml-auto md:hidden")}>
+            <Search className="size-5" strokeWidth={1.6} aria-hidden />
+          </SearchButton>
+        </span>
+        <div className="flex items-center gap-1 md:ml-auto">
+          {wishlistLink}
+          {account}
+          {cart ? (
+            <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Cart"} className={cn("relative ml-1 inline-flex h-10 items-center gap-2 rounded-full bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 md:px-4", FOCUS)}>
+              <ShoppingCart className="size-[18px]" strokeWidth={1.8} aria-hidden />
+              <span className="hidden md:inline">Cart</span>
+              <span aria-hidden className="grid h-5 min-w-5 place-items-center rounded-full bg-background px-1 text-[11px] font-semibold leading-none text-foreground">{cartCount > 99 ? "99+" : cartCount}</span>
+            </button>
+          ) : null}
+          {toggle}
+        </div>
+      </div>
+      {links.length > 0 || cta ? (
+        <div className="hidden border-t border-border bg-muted/50 md:block">
+          <div className={cn(CONTAINER, "flex h-11 items-center justify-between gap-6")}>
+            <nav aria-label="Main" className="flex h-full items-center gap-7">
               {links.map((l) => (
-                <Link key={l.id} href={l.url} {...linkMarks(l)} aria-current={isOn(l.url) ? "page" : undefined} className={cn("text-sm transition-colors", isOn(l.url) ? "font-medium text-foreground" : "text-foreground/70 hover:text-foreground", FOCUS)}>
+                <Link key={l.id} href={l.url} {...linkMarks(l)} aria-current={isOn(l.url) ? "page" : undefined} className={cn("relative flex h-full items-center text-sm transition-colors", isOn(l.url) ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-primary" : "text-foreground/70 hover:text-foreground", FOCUS)}>
                   {l.label}
                 </Link>
               ))}
             </nav>
-          ) : null}
-          <span data-sf-part="search" className="contents">
-            <SearchField className="hidden w-52 lg:block xl:w-64" />
-            <SearchButton className={cn(iconBtn, "lg:hidden")}>
-              <Search className="size-5" strokeWidth={1.6} aria-hidden />
-            </SearchButton>
-          </span>
-          <div className="flex items-center gap-1">
-            {wishlistLink}
-            {cartButton}
-            {account}
             {cta ? (
-              <Link href={cta.url} {...linkMarks(cta)} className={cn("ml-2 hidden whitespace-nowrap rounded-full bg-primary px-7 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-[var(--primary-hover,var(--primary))] hover:opacity-95 md:inline-block", FOCUS)}>
+              <Link href={cta.url} {...linkMarks(cta)} className={cn("group inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-primary", FOCUS)}>
                 {cta.label}
+                <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
               </Link>
             ) : null}
-            {toggle}
           </div>
         </div>
-      </div>
+      ) : null}
       <MobileMenu open={open} links={links} cta={cta} linkMarks={linkMarks} isOn={isOn} onClose={() => setOpen(false)} />
     </header>
   );
@@ -257,7 +272,7 @@ export function NavVariantHeader({ node, context, sectionId }: Props) {
 function MobileMenu({ open, links, cta, linkMarks, isOn, onClose }: { open: boolean; links: Item[]; cta?: Item; linkMarks: (i: Item) => Record<string, string>; isOn: (href: string) => boolean; onClose: () => void }) {
   if (!open) return null;
   return (
-    <nav id="storefront-menu" aria-label="Main" className="border-t border-border bg-background shadow-md md:hidden" onClick={onClose}>
+    <nav id="storefront-menu" aria-label="Main" className={cn("md:hidden", "border-t border-border bg-background shadow-md")} onClick={onClose}>
       <div className={cn(CONTAINER, "flex flex-col gap-1 py-3")}>
         {links.map((l) => (
           <Link key={l.id} href={l.url} {...linkMarks(l)} aria-current={isOn(l.url) ? "page" : undefined} className={cn("rounded-lg px-4 py-2.5 text-sm", isOn(l.url) ? "bg-muted font-medium text-foreground" : "text-foreground/70 hover:bg-muted", FOCUS)}>
