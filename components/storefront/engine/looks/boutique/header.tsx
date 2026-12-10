@@ -7,7 +7,7 @@ import { AccountLink } from "@/components/storefront/account-link";
 import { SearchButton, SearchField } from "@/components/storefront/search-overlay";
 import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
-import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
+import { useOptionalCart, type CartApi } from "@/components/storefront/cart/cart-provider";
 import { cn } from "@/lib/utils";
 import { LogoLink, LogoLockup, LogoPicture, imageLogoStyle, readLogo } from "../../logo";
 import { HeaderPartsStyle } from "../../header-parts";
@@ -96,14 +96,14 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
           ) : null}
           {node.settings?.addAccount === true ? <AccountLink className={iconBtn} /> : null}
           {cart ? (
-            <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag"} className={cn(iconBtn, "relative")}>
+            <BagControl cart={cart} className={cn(iconBtn, "relative")}>
               <ShoppingBag className="size-[19px]" strokeWidth={1.4} aria-hidden />
               {cart.ready && cart.count > 0 ? (
                 <span aria-hidden className="absolute right-1 top-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[9px] font-medium leading-none text-primary-foreground">
                   {cart.count > 99 ? "99+" : cart.count}
                 </span>
               ) : null}
-            </button>
+            </BagControl>
           ) : null}
           {blockOrder.length > 0 ? (
             <button type="button" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="storefront-menu" onClick={() => setOpen((v) => !v)} className={cn(iconBtn, "lg:hidden")}>
@@ -121,5 +121,22 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
         </nav>
       ) : null}
     </header>
+  );
+}
+
+/** The bag icon: a real link to the bag page when the theme has one (so it can be opened in a new tab), the drawer button otherwise. */
+function BagControl({ cart, className, children }: { cart: CartApi; className: string; children: React.ReactNode }) {
+  const label = cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag";
+  if (cart.pageHref) {
+    return (
+      <Link data-sf-part="cart" href="/cart" prefetch={false} aria-label={label} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={label} className={className}>
+      {children}
+    </button>
   );
 }

@@ -9,6 +9,7 @@ import type { TemplateDocument } from "@/lib/templates/document";
 import type { PreviewStoreData } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
 import { isHeaderPart } from "@/lib/editor/parts";
+import { historyShortcut, isTextEntry } from "@/lib/themes/editor/shortcuts";
 import { SelectionOverlay, type CardTools, type ElementTools, type Pick, type PressPoint } from "./selection-overlay";
 import { beginInlineEdit, canEditInPlace, textNodeUnderPointer } from "./inline-edit";
 
@@ -98,6 +99,13 @@ function DeviceScreen({ width, height, scale, left, children }: { width: number;
   const setup = (event: React.SyntheticEvent<HTMLIFrameElement>) => {
     const doc = event.currentTarget.contentDocument;
     if (!doc || doc.getElementById("sf-screen-root")) return;
+    // A key pressed while the preview has focus stays inside this frame. Undo and redo are handled by the editor's window,
+    // so pass those shortcuts on (unless text is being typed in the preview, which keeps its own undo).
+    doc.addEventListener("keydown", (e) => {
+      if (!historyShortcut(e) || isTextEntry(e.target)) return;
+      e.preventDefault();
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, altKey: e.altKey, cancelable: true }));
+    });
     const meta = doc.createElement("meta");
     meta.name = "viewport";
     meta.content = "width=device-width, initial-scale=1";

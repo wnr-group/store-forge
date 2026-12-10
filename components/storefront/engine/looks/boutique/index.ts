@@ -21,6 +21,7 @@ import { BoutiqueTestimonials } from "./testimonials";
 export const boutiqueLook: StorefrontLook = {
   id: "boutique",
   cart: true,
+  cartStyle: "page",
   sections: {
     "announcement-bar": BoutiqueAnnouncementBar,
     header: BoutiqueHeader,

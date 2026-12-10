@@ -376,12 +376,24 @@ export function CheckoutPageSection({ context, sectionId }: SectionProps) {
     placed.current = true;
     if (order.accessToken) rememberOrder(storeSlug, { orderNumber: order.orderNumber, token: order.accessToken, placedAt: new Date().toISOString() });
     const token = order.accessToken;
-    cart.clear();
-    // The next bag is a new one.
-    clearCartKey(storeSlug, browserStorage());
+    const finishBag = () => {
+      cart.clear();
+      // The next bag is a new one.
+      clearCartKey(storeSlug, browserStorage());
+    };
     const go = (flag?: string) => router.push(href(`/orders/${order.orderNumber}${flag ? `?${flag}` : ""}`));
-    if (order.paymentMethod === "cod" || !token) return go("placed=1");
-    const outcome = await payWithRazorpay({ storeSlug, orderNumber: order.orderNumber, token }, context.store.name);
+    if (order.paymentMethod === "cod" || !token) {
+      finishBag();
+      return go("placed=1");
+    }
+    // Online payment: the bag stays on screen behind the payment window, and is emptied only once the window is done
+    // (clearing it first would show an empty bag while the shopper is still paying).
+    let outcome: Awaited<ReturnType<typeof payWithRazorpay>>;
+    try {
+      outcome = await payWithRazorpay({ storeSlug, orderNumber: order.orderNumber, token }, context.store.name);
+    } finally {
+      finishBag();
+    }
     go(outcome.status === "paid" ? "placed=1" : `pay=${outcome.status}`);
   }
 
