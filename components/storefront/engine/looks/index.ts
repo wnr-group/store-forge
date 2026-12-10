@@ -25,6 +25,8 @@ export interface StorefrontLook {
   id: LookId;
   /** True when the look draws the bag icon and the "Add to bag" control, so the store has a working cart. */
   cart?: boolean;
+  /** "page": the bag icon links to the bag page and adding an item shows a toast, no drawer. Default "drawer". */
+  cartStyle?: "drawer" | "page";
   /** The product card the look draws, for pages (such as the wishlist) that list products outside a section. */
   card?: ProductCardComponent;
   sections: Partial<Record<string, SectionComponent>>;
@@ -46,6 +48,11 @@ export function lookSection(theme: unknown, type: string, looks: Record<string, 
 /** Whether the theme's look has cart entry points (bag icon, add to bag). The bag page itself works for every store. */
 export function lookHasCart(theme: unknown, looks: Record<string, StorefrontLook> = LOOKS): boolean {
   return looks[lookOf(theme)]?.cart === true;
+}
+
+/** Whether the bag icon opens the side drawer (the default) or goes to the bag page. */
+export function lookCartStyle(theme: unknown, looks: Record<string, StorefrontLook> = LOOKS): "drawer" | "page" {
+  return looks[lookOf(theme)]?.cartStyle ?? "drawer";
 }
 
 /** The product card of the theme's look (the Boutique card when the look has none). */

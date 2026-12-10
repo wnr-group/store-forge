@@ -13,7 +13,7 @@ vi.mock("next/link", async () => {
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
-import { LOOKS, lookSection, type StorefrontLook } from "@/components/storefront/engine/looks";
+import { LOOKS, lookCartStyle, lookSection, type StorefrontLook } from "@/components/storefront/engine/looks";
 import { BoutiqueHero } from "@/components/storefront/engine/looks/boutique/hero";
 import { initialsOf } from "@/components/storefront/engine/looks/boutique/initials";
 import { percentOff } from "@/components/storefront/engine/looks/boutique/product-card";
@@ -51,6 +51,12 @@ describe("look registry", () => {
     expect(lookSection(boutiqueTheme, "hero")).toBe(BoutiqueHero);
     // A section the Boutique look does not override stays with the engine (rich-text has its own Boutique version now).
     expect(lookSection(boutiqueTheme, "logo-list")).toBeUndefined();
+  });
+
+  it("Maison sends the bag icon to the bag page; every other look keeps the drawer", () => {
+    expect(lookCartStyle(boutiqueTheme)).toBe("page");
+    expect(lookCartStyle(undefined)).toBe("drawer");
+    for (const look of LOOK_IDS.filter((id) => id !== "boutique")) expect(lookCartStyle({ settings: { brand: { look } } })).toBe("drawer");
   });
 
   it("another look is picked up from registry data alone, without touching the dispatcher", () => {
