@@ -7,7 +7,7 @@ vi.mock("next/link", async () => {
   return { default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => h("a", { href, ...rest }, children) };
 });
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard", useRouter: () => ({ push: () => undefined, refresh: () => undefined }) }));
-vi.mock("@/app/(dashboard)/dashboard/billing/actions", () => ({ startPlanChangeAction: vi.fn(), startInvoicePaymentAction: vi.fn(), verifyInvoicePaymentAction: vi.fn() }));
+vi.mock("@/app/(dashboard)/dashboard/billing/actions", () => ({ startPlanChangeAction: vi.fn(), startInvoicePaymentAction: vi.fn(), verifyInvoicePaymentAction: vi.fn(), startSubscriptionAction: vi.fn(), verifySubscriptionAction: vi.fn(), cancelSubscriptionAction: vi.fn() }));
 vi.mock("@/components/storefront/checkout/razorpay", () => ({ loadRazorpay: vi.fn() }));
 
 import { UpgradeProvider } from "@/components/billing/upgrade-provider";

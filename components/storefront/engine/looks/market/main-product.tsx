@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ProductPartsStyle } from "../../product-parts";
 import Image from "next/image";
 import { publicImageUrl } from "@/lib/storage/paths";
 import { resolveVariant } from "@/lib/templates/variant-selection";
@@ -53,6 +54,7 @@ export function MarketMainProduct({ node, context, sectionId }: SectionProps) {
 
   return (
     <section className={cn(WRAP, "py-4 pb-20 lg:pb-6")} {...sfProps}>
+      <ProductPartsStyle settings={node.settings} />
       <Breadcrumbs items={trailItems(product, String(context.basePath ?? ""))} />
 
       <div className="mt-3 grid gap-5 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)_320px]">

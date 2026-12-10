@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { StoreLink as Link, useStorePathname } from "@/components/storefront/store-link";
 import { ChevronRight, Heart, Home, LayoutGrid, Menu, ShoppingCart, Sparkles, X } from "lucide-react";
 import { AccountLink } from "@/components/storefront/account-link";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { cn } from "@/lib/utils";
-import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
+import { LogoLink, LogoLockup, LogoPicture, imageLogoStyle, readLogo } from "../../logo";
+import { blockMarkers } from "../../markers";
+import { HeaderPartsStyle } from "../../header-parts";
 import { resolveImage } from "../../ui";
 import type { SectionProps } from "..";
 import { MarketSearch } from "./search";
@@ -63,6 +64,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
   const logo = readLogo(node.settings, store.name);
+  const mobileSrc = resolveImage(node.settings?.logoMobileImage).url;
   const searchHref = context.basePath ? `${context.basePath}/search` : "/search";
   const cartCount = cart?.ready ? cart.count : 0;
   const wishCount = wishlist?.ready ? wishlist.count : 0;
@@ -70,7 +72,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
   const mark = logo.type !== "image" ? (
     <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-8 object-contain object-left" textClassName="max-w-[14rem] text-[17px] font-extrabold tracking-tight text-primary-foreground" textStyle={{ fontFamily: "var(--sf-font-heading)" }} />
   ) : logoSrc ? (
-    <Image src={logoSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left" style={imageLogoStyle(logo, logoWidth)} />
+    <LogoPicture src={logoSrc} mobileSrc={mobileSrc} alt={store.name} width={logoWidth} height={40} className="h-8 object-contain object-left" style={imageLogoStyle(logo, logoWidth)} />
   ) : (
     <Logo name={store.name} />
   );
@@ -87,14 +89,16 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
   return (
     <>
       <header className={cn("z-40 bg-primary text-primary-foreground", sticky && "sticky top-0")} {...sfProps}>
+        <HeaderPartsStyle settings={node.settings} />
         <div className={WRAP}>
           <div className="flex h-[60px] items-center gap-2">
             <button type="button" aria-label="Open menu" aria-expanded={open} aria-controls="storefront-menu" onClick={() => setOpen(true)} className={cn("grid size-9 place-items-center rounded-md hover:bg-white/10 lg:hidden", FOCUS)}>
               <Menu className="size-5" aria-hidden />
             </button>
-            <Link href="/" aria-label={store.name} title={store.name} className={cn("mr-1 shrink-0 rounded-md", FOCUS)}>
+            <LogoLink logo={logo} aria-label={store.name} title={store.name} className={cn("mr-1 shrink-0 rounded-md", FOCUS)}>
               {mark}
-            </Link>
+            </LogoLink>
+            <span data-sf-part="search" className="contents">
             <MarketSearch
               className="mx-1 max-w-3xl"
               storeSlug={String(store.slug ?? "")}
@@ -104,9 +108,10 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
               collections={collections.map((c) => ({ name: c.name, slug: c.slug }))}
               action={searchHref}
             />
+            </span>
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
               {wishlist ? (
-                <Link href="/wishlist" prefetch={false} aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"} className={cn(NAV_LINK, "hidden sm:flex", FOCUS)}>
+                <Link data-sf-part="wishlist" href="/wishlist" prefetch={false} aria-label={wishCount > 0 ? `Wishlist, ${wishCount} ${wishCount === 1 ? "item" : "items"}` : "Wishlist"} className={cn(NAV_LINK, "hidden sm:flex", FOCUS)}>
                   <Heart className="size-[18px]" aria-hidden />
                   <span className="hidden xl:inline">Wishlist</span>
                   {wishCount > 0 ? <span aria-hidden className={COUNT}>{wishCount > 99 ? "99+" : wishCount}</span> : null}
@@ -116,7 +121,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
                 <span className="hidden xl:inline">Account</span>
               </AccountLink>
               {cart ? (
-                <button type="button" onClick={cart.openDrawer} aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Cart"} className={cn(NAV_LINK, "pr-2.5", FOCUS)}>
+                <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cartCount > 0 ? `Cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}` : "Cart"} className={cn(NAV_LINK, "pr-2.5", FOCUS)}>
                   <ShoppingCart className="size-[19px]" aria-hidden />
                   <span className="hidden xl:inline">Cart</span>
                   {cartCount > 0 ? <span aria-hidden className={COUNT}>{cartCount > 99 ? "99+" : cartCount}</span> : null}
@@ -134,7 +139,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
             {row.map((r) => {
               const on = pathname === r.href || (r.href !== "/" && pathname.startsWith(`${r.href}/`));
               return (
-                <Link key={r.key} href={r.href} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded px-2 py-1 text-[13px] transition-colors", on ? "bg-white/15 font-medium text-primary-foreground" : "text-primary-foreground/80 hover:bg-white/10", FOCUS)}>
+                <Link key={r.key} href={r.href} {...blockMarkers(r.key, isPreview, node.blocks?.[r.key])} aria-current={on ? "page" : undefined} className={cn("whitespace-nowrap rounded px-2 py-1 text-[13px] transition-colors", on ? "bg-white/15 font-medium text-primary-foreground" : "text-primary-foreground/80 hover:bg-white/10", FOCUS)}>
                   {r.label}
                 </Link>
               );
@@ -194,7 +199,7 @@ export function MarketHeader({ node, context, sectionId }: SectionProps) {
           })}
           {cart ? (
             <li className="flex-1">
-              <button type="button" onClick={cart.openDrawer} className="relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground">
+              <button type="button" data-sf-part="cart" onClick={cart.openDrawer} className="relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-medium text-muted-foreground">
                 <ShoppingCart className="size-[19px]" aria-hidden />
                 Cart
                 {cartCount > 0 ? <span aria-hidden className="absolute right-[calc(50%-18px)] top-1 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-accent px-1 text-[9px] font-bold text-accent-foreground">{cartCount}</span> : null}

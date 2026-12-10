@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { ProductPartsStyle } from "../product-parts";
 import Image from "next/image";
 import type { ComponentNode } from "@/lib/templates/document";
 import type { RenderContext, ProductDetailData } from "../types";
@@ -62,6 +63,7 @@ export function MainProductSection({ node, context, sectionId }: MainProductSect
 
   return (
     <section className={cn(CONTAINER, "py-8 sm:py-12 lg:py-16", compact && "lg:py-8")} {...sfProps}>
+      <ProductPartsStyle settings={node.settings} />
       {/* Only with a known category trail (category navigation on, category visible); otherwise the page is exactly as before. */}
       {product?.category_path?.length ? (
         <div className="mb-6 sm:mb-8">
@@ -121,7 +123,7 @@ export function MainProductSection({ node, context, sectionId }: MainProductSect
         </div>
 
         <div className={cn("flex flex-col space-y-4 lg:sticky lg:top-24 lg:self-start", mediaRight && "lg:order-1")}>
-          {product?.available === false ? <p className="w-fit rounded-[calc(var(--radius,0.5rem)/2)] bg-muted px-2.5 py-1 text-xs font-medium text-foreground">Sold out</p> : null}
+          {product?.available === false ? <p data-sf-part="stock" className="w-fit rounded-[calc(var(--radius,0.5rem)/2)] bg-muted px-2.5 py-1 text-xs font-medium text-foreground">Sold out</p> : null}
           {blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], ctx, blockId))}
           {withCart && product ? <AddToBag product={product} selectedOptions={chosen} /> : null}
         </div>

@@ -79,28 +79,58 @@ describe("image with text", () => {
 });
 
 describe("hero", () => {
-  const render = (tiles: number) =>
+  const picture = (i: number) => ({ path: `https://cdn.example.com/p${i}.webp` });
+  const html = (settings: Record<string, unknown>, blocks: Record<string, unknown> = {}) =>
     renderToStaticMarkup(
       createElement(BoutiqueHero, {
-        node: { type: "hero", settings: { heading: "Spring" } },
-        context: { store: { name: "Acme", slug: "acme", products: [] }, mode: "public", collections: Array.from({ length: tiles }, (_, i) => ({ name: `C${i}`, slug: `c${i}`, image_path: `t/c${i}.jpg` })) },
+        node: { type: "hero", settings: { heading: "Spring", ...settings }, blocks, block_order: Object.keys(blocks) },
+        context: { store: { name: "Acme", slug: "acme", products: [] }, mode: "public", collections: [] },
       } as never),
     );
+  /** A hero with this many of the merchant's own pictures (the large one first, then up to three small ones). */
+  const render = (count: number) => html(Object.fromEntries(["image", "image2", "image3", "image4"].slice(0, count).map((key, i) => [key, picture(i)])));
+
+  const LARGE = "relative aspect-[4/5] overflow-hidden rounded-[22px] bg-white/5 sm:aspect-[4/3] lg:aspect-auto lg:min-h-[28rem]";
+  const HERO_SPLIT = "lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]";
+  const PANEL_SPLIT = "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]";
 
   it("gives the main picture the full width below desktop, taller on phones than on tablets", () => {
-    for (const tiles of [0, 1, 2]) expect(render(tiles)).toContain("relative aspect-[4/5] overflow-hidden rounded-[22px] bg-white/5 sm:aspect-[4/3] lg:aspect-auto lg:min-h-[28rem]");
+    for (const count of [1, 2, 3, 4]) {
+      expect(render(count)).toContain(LARGE);
+      expect(render(count)).toContain('class="grid grid-cols-1 content-start gap-3');
+      expect(render(count).match(/<img /g)).toHaveLength(count);
+    }
   });
 
-  it("puts two collection pictures in a row, and lets a single one fill it", () => {
-    expect(render(2)).toContain("grid gap-3 lg:grid-cols-1 grid-cols-2");
-    expect(render(2)).toContain("aspect-[3/4] sm:aspect-[4/3]");
-    expect(render(1)).not.toContain("grid-cols-2");
-    expect(render(1)).toContain("aspect-[4/3] sm:aspect-[16/9]");
+  it("puts two or three small pictures in a row under it, a column on desktop, and lets a single one fill the row", () => {
+    expect(render(2)).toContain("aspect-[4/3] sm:aspect-[16/9]");
+    expect(render(2)).not.toMatch(/grid-cols-[23]\b/);
+    expect(render(3)).toContain('class="grid gap-3 lg:grid-cols-1 grid-cols-2 lg:grid-rows-2"');
+    expect(render(4)).toContain('class="grid gap-3 lg:grid-cols-1 grid-cols-3 lg:grid-rows-3"');
+    // Every small picture in a row keeps that shape.
+    for (const count of [3, 4]) expect(render(count).match(/lg:aspect-auto aspect-\[3\/4\] sm:aspect-\[4\/3\]"/g)).toHaveLength(count - 1);
+    // Rows set inline would apply on phones too, leaving blank space under the row.
+    for (const count of [3, 4]) expect(render(count)).not.toContain("grid-template-rows");
   });
 
-  it("keeps the desktop columns only when there are collection pictures", () => {
-    expect(render(2)).toContain("lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]");
-    expect(render(0)).not.toContain("lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]");
+  it("splits into desktop columns only for what there is to show, with text that can shrink", () => {
+    expect(render(0)).not.toContain(HERO_SPLIT);
+    expect(render(0)).not.toContain(PANEL_SPLIT);
+    expect(render(0)).not.toContain("<img");
+    expect(render(1)).toContain(HERO_SPLIT);
+    expect(render(1)).not.toContain(PANEL_SPLIT);
+    expect(render(2)).toContain(PANEL_SPLIT);
+
+    const slide = (i: number) => ({ type: "hero-slide", settings: { mediaType: "image", image: picture(i) }, blocks: {}, block_order: [] });
+    const slideshow = html({}, { a: slide(0), b: slide(1) });
+    expect(slideshow).toContain('aria-roledescription="carousel"');
+    expect(slideshow).toContain(HERO_SPLIT);
+    expect(slideshow).not.toContain(PANEL_SPLIT);
+
+    for (const out of [render(0), render(4), slideshow]) {
+      expect(out).toContain("grid grid-cols-1 overflow-hidden rounded-[28px]");
+      expect(out).toContain("flex min-w-0 flex-col justify-center");
+    }
   });
 });
 

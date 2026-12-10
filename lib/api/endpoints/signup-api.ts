@@ -27,9 +27,18 @@ export type SignupStatusApi = {
 export type SignupCheckoutApi = SignupStatusApi & {
   /** What Razorpay Checkout needs. Null when there is nothing to pay (a free plan, or the plan is already paid). */
   payment: { orderId: string; keyId: string } | null;
+  /** What Razorpay Checkout needs to authorize automatic recurring payments for a paid plan. */
+  subscription: { subscriptionId: string; keyId: string; amountMinor: number; currency: string; billingInterval: SignupInterval; firstChargeAt: string | null; isTrial: boolean } | null;
 };
 
-export type SignupPaymentVerifiedApi = { result: string; state: "store_required" | "provisioned" };
+export type SignupPaymentVerifiedApi = {
+  result: string;
+  state: "store_required" | "provisioned";
+  /** Subscription authorization only. */
+  subscriptionStatus?: string;
+  /** Subscription authorization only: the store step is open. False means Razorpay has not confirmed yet. */
+  ready?: boolean;
+};
 export type SignupStoreApi = { tenantId: string; storeSlug: string; publicId: string; created: boolean };
 
 export const getSignupStatusApi = async () => (await apiRequest<SignupStatusApi>("/signup/status")).data;
@@ -39,6 +48,9 @@ export const startSignupCheckoutApi = async (input: { planCode: string; billingI
 
 export const verifySignupPaymentApi = async (input: { razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }) =>
   (await apiRequest<SignupPaymentVerifiedApi>("/signup/verify-payment", { method: "POST", json: input })).data;
+
+export const verifySignupSubscriptionApi = async (input: { razorpayPaymentId: string; razorpaySubscriptionId: string; razorpaySignature: string }) =>
+  (await apiRequest<SignupPaymentVerifiedApi>("/signup/verify-subscription", { method: "POST", json: input })).data;
 
 export const createSignupStoreApi = async (input: { storeName: string }) =>
   (await apiRequest<SignupStoreApi>("/signup/store", { method: "POST", json: input })).data;

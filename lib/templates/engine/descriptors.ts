@@ -120,6 +120,11 @@ export interface SettingDescriptor {
    * itself hidden. `checkDescriptors` rejects a condition that names an unknown setting, itself or a cycle.
    */
   visibleIf?: VisibilityCondition;
+  /**
+   * Editor visibility only: the storefront looks (`settings.brand.look`) that read this setting. The editor shows it only while the
+   * store's look is one of these, so a merchant is never asked for something the theme does not draw. Without it, every look shows it.
+   */
+  lookIds?: string[];
   messages?: SettingMessages;
   options?: SettingOption[];
   min?: number;

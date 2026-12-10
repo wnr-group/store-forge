@@ -73,7 +73,7 @@ describe("[AC-ENG-001] theme descriptors are the single source of the theme sett
     expect(idsOf("brand")).toEqual(["favicon", "look", "shareImage", "whatsappEnabled", "whatsappNumber", "whatsappMessage", "allowSearchIndexing"]);
     expect(idsOf("colors")).toEqual(["primary", "secondary", "background", "text", "accent", "muted", "border"]);
     expect(idsOf("typography")).toEqual(["headingFont", "bodyFont", "baseSize", "headingWeight", "bodyWeight", "lineHeight"]);
-    expect(idsOf("layout")).toEqual(["pageWidth", "gridGap", "categoryNavigation"]);
+    expect(idsOf("layout")).toEqual(["pageWidth", "gridGap", "categoryNavigation", "gridColumnsTablet", "gridColumnsMobile", "cardImageRatio"]);
     expect(idsOf("buttons")).toEqual(["radius"]);
     expect(idsOf("productCards")).toEqual(["addToBagLabel", "emptyCartTitle", "emptyCartMessage", "emptyWishlistTitle", "emptyWishlistMessage"]);
     expect(idsOf("social")).toEqual(Object.keys(ALLOWED_SOCIAL_NETWORKS));

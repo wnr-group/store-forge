@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ProductPartsStyle } from "../../product-parts";
 import { StoreLink as Link } from "@/components/storefront/store-link";
 import { ChevronRight } from "lucide-react";
 import { AddToBag } from "@/components/storefront/cart/add-to-bag";
@@ -44,11 +45,12 @@ export function SportMainProduct({ node, context, sectionId }: SectionProps) {
     { label: "Category", value: product?.category },
     { label: "Product type", value: product?.type },
     { label: "Reference", value: product?.sku },
-    { label: "Availability", value: product ? (soldOut ? "Sold out" : "In stock") : null },
+    { label: "Availability", value: product && node.settings?.showStock !== false ? (soldOut ? "Sold out" : "In stock") : null },
   ].filter((h): h is { label: string; value: string } => Boolean(h.value));
 
   return (
     <section className={cn(SHELL, "py-6 pb-24 md:py-10 lg:pb-10")} {...sfProps}>
+      <ProductPartsStyle settings={node.settings} />
       <nav aria-label="Breadcrumb" className="mb-6 text-[12px] font-medium text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           {/* With a known category trail the trail starts at Home; otherwise at Shop, as before. */}
@@ -112,7 +114,7 @@ export function SportMainProduct({ node, context, sectionId }: SectionProps) {
       {product && !soldOut ? (
         <div data-sf-buy-bar className="fixed inset-x-0 bottom-0 z-30 flex items-center justify-between gap-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden">
           <span className="min-w-0 truncate text-[15px] font-bold text-primary">{formatBagPrice(matched?.price_minor ?? product.price_minor, currency)}</span>
-          <a href="#buy" className="inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground">Buy now</a>
+          <a data-sf-part="buyNow" href="#buy" className="inline-flex h-11 shrink-0 items-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground">Buy now</a>
         </div>
       ) : null}
     </section>

@@ -6,6 +6,7 @@ import { InvoiceBadge, SubscriptionBadge } from "@/components/admin/billing-badg
 import { UsageBar } from "@/components/admin/usage-bar";
 import { ChoosePlan } from "@/components/billing/choose-plan";
 import { PayInvoiceButton } from "@/components/billing/pay-invoice-button";
+import { SubscriptionCard } from "@/components/billing/subscription-card";
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionCard } from "@/components/shared/section-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -14,7 +15,7 @@ import { money, shortDate } from "@/lib/admin/format";
 import { canManageBilling } from "@/lib/auth/permissions";
 import { bytesText } from "@/lib/billing/format";
 import { requireWorkspace } from "@/lib/tenant/context";
-import { getMyBilling, getMyEntitlements, getPlanChangeState } from "@/services/billing.service";
+import { getMyBilling, getMyEntitlements, getMySubscription, getPlanChangeState } from "@/services/billing.service";
 import { getPublicPlans } from "@/services/public-plans.service";
 
 /** Why a plan cannot be bought here, in words for the Owner. */
@@ -31,7 +32,8 @@ export default async function BillingPage() {
   const { active } = await requireWorkspace();
   // Owner-only. The service, the API and the database repeat this check; this is just the friendly redirect.
   if (!canManageBilling(active)) redirect(ROUTES.dashboard);
-  const [billing, plan, change, publicPlans] = await Promise.all([getMyBilling(), getMyEntitlements(true), getPlanChangeState().catch(() => null), getPublicPlans()]);
+  const [billing, plan, change, publicPlans, subscription] = await Promise.all([getMyBilling(), getMyEntitlements(true), getPlanChangeState().catch(() => null), getPublicPlans(), getMySubscription().catch(() => null)]);
+  const interval = billing.billingInterval === "yearly" || billing.billingInterval === "monthly" ? billing.billingInterval : null;
   // Only plans with a price can be bought; the Free plan is where an account starts, not something to purchase.
   const buyable = publicPlans.filter((p) => p.monthlyPriceMinor > 0 || p.yearlyPriceMinor > 0);
   const unpaid = billing.recentInvoices.filter((i) => i.status === "open");
@@ -78,6 +80,10 @@ export default async function BillingPage() {
             </ul>
           </SectionCard>
         </div>
+
+        <SectionCard title="Automatic renewal" description="Let Razorpay pay your plan for you each period. You authorize it once and can cancel any time.">
+          <SubscriptionCard subscription={subscription} planCode={plan.planCode} planName={plan.planName} interval={interval} isFree={plan.isFree} />
+        </SectionCard>
 
         {change?.allowed ? (
           <section id="plans" aria-label="Choose a plan" className="scroll-mt-20">

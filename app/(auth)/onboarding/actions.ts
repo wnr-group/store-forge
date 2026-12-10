@@ -8,10 +8,10 @@ import { toFailure } from "@/lib/errors";
 import { logEvent } from "@/lib/observability/log";
 import { requireTenantAccess, setActiveTenantCookie } from "@/lib/tenant/context";
 import { storeDashboardUrl } from "@/lib/tenant/open-store";
-import { verifyPaymentSchema } from "@/lib/validations/billing";
+import { verifyPaymentSchema, verifySubscriptionSchema } from "@/lib/validations/billing";
 import { checkoutSchema, storeNameSchema } from "@/lib/validations/onboarding";
 import { parseInput } from "@/lib/validations/parse";
-import { createStore, startCheckout, verifyCheckout } from "@/services/onboarding.service";
+import { createStore, startCheckout, verifyCheckout, verifySubscription } from "@/services/onboarding.service";
 import type { ActionResult } from "@/types/action";
 
 // The person is always the signed-in one and the API works out the price: neither is ever an argument.
@@ -20,6 +20,11 @@ import type { ActionResult } from "@/types/action";
 /** Starts (or resumes) paying for a plan. Returns only what Razorpay Checkout needs (the public key id, never a secret). */
 export async function startCheckoutAction(input: unknown) {
   return run(() => startCheckout(parseInput(checkoutSchema, input)), { operation: "onboarding.checkout.start" });
+}
+
+/** Hands the recurring-payment authorization to the API, which checks it with Razorpay. `ready` says whether the store step is open. */
+export async function verifySubscriptionAction(input: unknown) {
+  return run(() => verifySubscription(parseInput(verifySubscriptionSchema, input)), { operation: "onboarding.subscription.verify" });
 }
 
 /** Sends Razorpay's success values to the API. The plan only counts as paid when the API says so, never because the browser did. */

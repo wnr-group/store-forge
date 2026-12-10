@@ -9,6 +9,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { VideoField } from "./video-field";
+import { NavStyleField } from "./nav-style-field";
 import { purposeForSetting } from "@/lib/images/purpose";
 import { imageRawPath } from "@/lib/storage/paths";
 import type { SettingDescriptor } from "@/lib/templates/engine/descriptors";
@@ -56,6 +57,8 @@ export function SettingField({ descriptor: d, value, onChange, disabled, error }
       </div>
     );
   }
+
+  if (d.id === "navStyle" && d.type === "select") return <NavStyleField descriptor={d} value={current} disabled={disabled} error={error} onChange={onChange} />;
 
   switch (d.type) {
     case "text":

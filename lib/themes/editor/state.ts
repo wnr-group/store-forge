@@ -1,6 +1,9 @@
 import type { ComponentNode, TemplateDocument } from "@/lib/templates/document";
 import type { SectionDefinition, SettingDescriptor, ComponentRegistry } from "@/lib/templates/engine/descriptors";
-import { addNode, duplicateNode, generateId, moveNode, removeNode } from "@/lib/templates/engine/tree";
+import { addNode, duplicateNode, findNode, generateId, moveNode, removeNode } from "@/lib/templates/engine/tree";
+import { whyNotInside } from "@/lib/themes/editor/clipboard";
+import { isLockedAt, LOCKED_SETTING_KEY, withoutLocks } from "@/lib/editor/lock";
+import { PART_ORDER_SETTING_KEY, PARTS_SETTING_KEY, withoutPartStyle, withPartOrder, withPartStyle, type HeaderPartKey, type PartOrder } from "@/lib/editor/parts";
 import { isEmptyStyle, readStyle, STYLE_SETTING_KEY, withStyleValue, type StyleDevice, type StyleKey } from "@/lib/editor/style";
 import { readTextOverrides, TEXT_SETTING_KEY, withTextOverride, withTextStyle } from "@/lib/editor/text";
 import type { PartStyleKey } from "@/lib/editor/style";
@@ -24,7 +27,8 @@ export type EditorDoc = {
   saved: string;
 };
 
-export type Selection = { docId: string; sectionId: string; blockId?: string } | { docId: string; theme: true } | null;
+/** `part` names a part of a header (its logo, search, account, cart or wishlist), selected on its own. */
+export type Selection = { docId: string; sectionId: string; blockId?: string; part?: string } | { docId: string; theme: true } | null;
 
 export type EditorState = {
   docs: Record<string, EditorDoc>;
@@ -50,6 +54,13 @@ function withDoc(state: EditorState, docId: string, change: (doc: TemplateDocume
   const current = state.docs[docId];
   if (!current) return state;
   return { ...state, docs: { ...state.docs, [docId]: { ...current, document: change(asPage(current)) as unknown as Record<string, unknown> } } };
+}
+
+/** Replaces one page's document with an edited copy (a pasted or duplicated element) and selects what the edit made. */
+export function applyDocument(state: EditorState, docId: string, doc: TemplateDocument, selection: Selection): EditorState {
+  const current = state.docs[docId];
+  if (!current) return state;
+  return select({ ...state, docs: { ...state.docs, [docId]: { ...current, document: doc as unknown as Record<string, unknown> } } }, selection);
 }
 
 export function select(state: EditorState, selection: Selection): EditorState {
@@ -81,6 +92,27 @@ export function setElementStyle(state: EditorState, docId: string, sectionId: st
   if (!node) return state;
   const next = withStyleValue(readStyle(node.settings), device, key, value);
   return setSetting(state, docId, sectionId, blockId, STYLE_SETTING_KEY, isEmptyStyle(next) ? undefined : next);
+}
+
+/** Sets one style property of one part of a header (`undefined` removes it); the part keeps its own style apart from the header's. */
+export function setPartStyle(state: EditorState, docId: string, sectionId: string, part: HeaderPartKey, device: StyleDevice, key: StyleKey, value: unknown): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PARTS_SETTING_KEY, withPartStyle(section.settings, part, device, key, value));
+}
+
+/** Gives some parts of a header a new place among the parts around them (`undefined` puts every part back where the theme had it). */
+export function setPartOrder(state: EditorState, docId: string, sectionId: string, orders: PartOrder | undefined): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PART_ORDER_SETTING_KEY, orders === undefined ? undefined : withPartOrder(section.settings, orders));
+}
+
+/** Takes every style off one part of a header. */
+export function resetPartStyle(state: EditorState, docId: string, sectionId: string, part: HeaderPartKey): EditorState {
+  const section = (state.docs[docId]?.document as { sections?: Record<string, ComponentNode> } | undefined)?.sections?.[sectionId];
+  if (!section) return state;
+  return setSetting(state, docId, sectionId, undefined, PARTS_SETTING_KEY, withoutPartStyle(section.settings, part));
 }
 
 /** Replaces the text `from` with `to` everywhere in a section (`undefined` puts the theme's own text back). */
@@ -155,7 +187,24 @@ export function addSection(state: EditorState, docId: string, def: SectionDefini
   }
 }
 
+/** Locks (or unlocks) a section or element. */
+export function setLocked(state: EditorState, docId: string, sectionId: string, blockId: string | undefined, locked: boolean): EditorState {
+  return setSetting(state, docId, sectionId, blockId, LOCKED_SETTING_KEY, locked ? true : undefined);
+}
+
+/** True when the page holds a locked node at or around `nodeId`. */
+export const lockedIn = (state: EditorState, docId: string, nodeId: string): boolean => {
+  const doc = state.docs[docId]?.document as unknown as TemplateDocument | undefined;
+  return doc ? isLockedAt(doc, nodeId) : false;
+};
+
+/** Replaces the whole style of a section or element (the style copied from another one). `undefined` clears it. */
+export function setWholeStyle(state: EditorState, docId: string, sectionId: string, blockId: string | undefined, style: unknown): EditorState {
+  return setSetting(state, docId, sectionId, blockId, STYLE_SETTING_KEY, style);
+}
+
 export function removeSection(state: EditorState, docId: string, sectionId: string): EditorState {
+  if (lockedIn(state, docId, sectionId)) return state;
   const next = withDoc(state, docId, (doc) => removeNode(doc, sectionId));
   const sel = next.selection;
   return sel && "sectionId" in sel && sel.sectionId === sectionId ? { ...next, selection: null } : next;
@@ -166,6 +215,8 @@ export function duplicateSection(state: EditorState, docId: string, sectionId: s
   if (!current) return state;
   try {
     const { doc, newId } = duplicateNode(asPage(current), sectionId);
+    // The copy is not locked, even when the original is.
+    doc.sections[newId] = withoutLocks(doc.sections[newId]);
     return select({ ...state, docs: { ...state.docs, [docId]: { ...current, document: doc as unknown as Record<string, unknown> } } }, { docId, sectionId: newId });
   } catch {
     return state;
@@ -174,6 +225,7 @@ export function duplicateSection(state: EditorState, docId: string, sectionId: s
 
 /** Moves a section to a new position in the page order. */
 export function moveSection(state: EditorState, docId: string, sectionId: string, toIndex: number, registry?: ComponentRegistry): EditorState {
+  if (lockedIn(state, docId, sectionId)) return state;
   const current = state.docs[docId];
   if (!current) return state;
   try {
@@ -185,6 +237,7 @@ export function moveSection(state: EditorState, docId: string, sectionId: string
 
 /** Hides or shows a section on the live page (`disabled` is left out when false). */
 export function toggleSection(state: EditorState, docId: string, sectionId: string): EditorState {
+  if (lockedIn(state, docId, sectionId)) return state;
   return withDoc(state, docId, (doc) => {
     const next = structuredClone(doc);
     const section = next.sections[sectionId];
@@ -195,11 +248,12 @@ export function toggleSection(state: EditorState, docId: string, sectionId: stri
   });
 }
 
-export function addBlock(state: EditorState, docId: string, sectionId: string, block: ComponentNode): { state: EditorState; id: string | null } {
+/** Adds an element to a section (at the end), or at `index` of `parentId` (an element that holds others) inside that section. */
+export function addBlock(state: EditorState, docId: string, sectionId: string, block: ComponentNode, index?: number, parentId: string = sectionId): { state: EditorState; id: string | null } {
   const current = state.docs[docId];
   if (!current) return { state, id: null };
   try {
-    const added = addNode(asPage(current), sectionId, block);
+    const added = addNode(asPage(current), parentId, block, index);
     return {
       id: added.id,
       state: select({ ...state, docs: { ...state.docs, [docId]: { ...current, document: added.doc as unknown as Record<string, unknown> } } }, { docId, sectionId, blockId: added.id }),
@@ -210,13 +264,20 @@ export function addBlock(state: EditorState, docId: string, sectionId: string, b
 }
 
 export function removeBlock(state: EditorState, docId: string, sectionId: string, blockId: string): EditorState {
+  if (lockedIn(state, docId, blockId)) return state;
   const next = withDoc(state, docId, (doc) => removeNode(doc, blockId));
   const sel = next.selection;
   return sel && "blockId" in sel && sel.blockId === blockId ? { ...next, selection: { docId, sectionId } } : next;
 }
 
 export function moveBlock(state: EditorState, docId: string, sectionId: string, blockId: string, toIndex: number, registry?: ComponentRegistry): EditorState {
+  if (lockedIn(state, docId, blockId)) return state;
   try {
+    // Into another section or block: it must take this kind of element (a reorder in the same place needs no check).
+    const doc = state.docs[docId]?.document as unknown as TemplateDocument | undefined;
+    const from = doc ? findNode(doc, blockId) : null;
+    const to = doc ? findNode(doc, sectionId) : null;
+    if (registry && from && to && from.parentId !== sectionId && whyNotInside(registry, to.node, to.isSection, from.node.type)) return state;
     return withDoc(state, docId, (doc) => moveNode(doc, blockId, sectionId, toIndex, registry));
   } catch {
     return state;

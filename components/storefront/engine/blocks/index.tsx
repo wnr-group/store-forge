@@ -23,6 +23,10 @@ import { ProductDescriptionBlock } from "./product-description";
 import { VariantPickerBlock } from "./variant-picker";
 import { CollapsibleInfoBlock } from "./collapsible-info";
 import { SocialShareBlock } from "./social-share";
+import { IconBlock } from "./icon";
+import { DividerBlock } from "./divider";
+import { SpacerBlock } from "./spacer";
+import { VideoBlock } from "./video";
 
 export const BLOCK_COMPONENTS: Record<
   string,
@@ -49,6 +53,10 @@ export const BLOCK_COMPONENTS: Record<
   "variant-picker": VariantPickerBlock,
   "collapsible-info": CollapsibleInfoBlock,
   "social-share": SocialShareBlock,
+  icon: IconBlock,
+  divider: DividerBlock,
+  spacer: SpacerBlock,
+  video: VideoBlock,
 };
 
 export function renderBlockComponent(

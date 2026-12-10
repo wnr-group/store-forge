@@ -8,14 +8,15 @@ import { themeTargetAt, type ThemeTarget } from "@/lib/editor/theme-target";
 import type { TemplateDocument } from "@/lib/templates/document";
 import type { PreviewStoreData } from "@/lib/themes/types";
 import { cn } from "@/lib/utils";
-import { SelectionOverlay, type CardTools, type Pick } from "./selection-overlay";
+import { isHeaderPart } from "@/lib/editor/parts";
+import { SelectionOverlay, type CardTools, type ElementTools, type Pick, type PressPoint } from "./selection-overlay";
 import { beginInlineEdit, canEditInPlace, textNodeUnderPointer } from "./inline-edit";
 
 export type Device = "desktop" | "tablet" | "mobile";
 export const DEVICE_WIDTH: Record<Device, number> = { desktop: 1280, tablet: 820, mobile: 390 };
 
 /** `texts`: the text of the clicked element and of its text-bearing ancestors, innermost first. */
-export type ClickTarget = { sectionId: string; blockId?: string; texts?: string[]; image?: string; /** The exact piece of text under the pointer. */ text?: string; /** The product card under the pointer: its position among the cards of the section. */ card?: number; /** The address (slug) of that card's product. */ product?: string; /** The id of that card's collection. */ collection?: string };
+export type ClickTarget = { sectionId: string; blockId?: string; /** A part of a header (logo, search, account, cart, wishlist) the click landed on. */ part?: string; texts?: string[]; image?: string; /** The exact piece of text under the pointer. */ text?: string; /** The product card under the pointer: its position among the cards of the section. */ card?: number; /** The address (slug) of that card's product. */ product?: string; /** The id of that card's collection. */ collection?: string };
 
 /** The text node under the pointer (one word group, as the page draws it), or undefined when the click is not on text. */
 function textUnderPointer(event: React.MouseEvent, target: HTMLElement): string | undefined {
@@ -61,7 +62,11 @@ export type ThemeFrameProps = {
   onEditBlocked?: () => void;
   /** Inspector on (default): a click selects what is under the pointer. Off: the page behaves like the live store, and a click on a link opens the page it leads to. */
   inspector?: boolean;
+  /** What the selected element can do from the preview (move, duplicate, copy, hide, remove). */
+  elementTools?: ElementTools | null;
   selectedSectionId?: string | null;
+  /** The part of a header selected on its own (logo, search, account, cart, wishlist). */
+  selectedPart?: string | null;
   /** The selected block inside that section, outlined instead of the section. */
   selectedBlockId?: string | null;
   /** The name shown on the tag of a selected or hovered element ("Hero", "Heading" ...). */
@@ -136,12 +141,28 @@ function DeviceScreen({ width, height, scale, left, children }: { width: number;
  * space available. Nothing here is a mock-up, so what the merchant sees is what the storefront renders. Links and forms
  * inside never navigate; in editor mode a click selects the section or block under the pointer instead.
  */
-export function ThemeFrame({ document, theme, groups, data, device = "desktop", mode = "preview", cropHeight, onSelect, onThemeTarget, onNavigate, onEditText, onEditBlocked, inspector = true, selectedSectionId, selectedBlockId, labelFor, zoom, resource, cardTools, className }: ThemeFrameProps) {
+export function ThemeFrame({ document, theme, groups, data, device = "desktop", mode = "preview", cropHeight, onSelect, onThemeTarget, onNavigate, onEditText, onEditBlocked, inspector = true, selectedSectionId, selectedBlockId, selectedPart, labelFor, zoom, resource, cardTools, elementTools, className }: ThemeFrameProps) {
   const outer = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<{ sectionId: string; blockId?: string } | null>(null);
+  const [hover, setHover] = useState<{ sectionId: string; blockId?: string; part?: string } | null>(null);
   // The text being edited in place, so a change of mode or a closed preview ends the edit cleanly.
   const endEdit = useRef<(() => void) | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  // The press that may become a drag of the element under it (see ElementBar), and the end of any press.
+  const press = useRef<PressPoint | null>(null);
+  useEffect(() => {
+    const doc = pageRef.current?.ownerDocument;
+    if (!doc) return;
+    const release = () => {
+      press.current = null;
+    };
+    doc.addEventListener("pointerup", release, true);
+    doc.addEventListener("pointercancel", release, true);
+    return () => {
+      doc.removeEventListener("pointerup", release, true);
+      doc.removeEventListener("pointercancel", release, true);
+    };
+  }, []);
   useEffect(() => () => endEdit.current?.(), []);
   const [available, setAvailable] = useState(0);
   const [viewport, setViewport] = useState(0);
@@ -194,14 +215,20 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
   const editing = mode === "editor";
   const inspecting = editing && inspector;
   // With a product card picked, the card carries the border (and the + bar) instead of the whole section around it.
-  const selected: Pick | null = selectedSectionId && !cardTools ? { sectionId: selectedSectionId, blockId: selectedBlockId ?? undefined } : null;
+  const selected: Pick | null = selectedSectionId && !cardTools ? { sectionId: selectedSectionId, blockId: selectedBlockId ?? undefined, part: selectedPart ?? undefined } : null;
 
   const handleClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
     // Nothing in a preview may navigate away or submit.
     if (target.closest("a, button, form, input, select, textarea, summary")) event.preventDefault();
     if (target.closest("[data-sf-inline-editing]")) return;
-    if (!editing || !onSelect) return;
+    // A plain preview follows links when its owner handles them (a theme preview walked page by page); nothing is selected.
+    if (!editing) {
+      const href = target.closest("a")?.getAttribute("href");
+      if (href && onNavigate) onNavigate(href);
+      return;
+    }
+    if (!onSelect) return;
     // Inspector off: browse like the live store. Links open their page; buttons do what they do; nothing is selected.
     if (!inspector) {
       const href = target.closest("a")?.getAttribute("href");
@@ -214,6 +241,12 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const section = target.closest<HTMLElement>("[data-sf-section]");
     if (!section) return;
     const block = target.closest<HTMLElement>("[data-sf-block]");
+    // The logo, search, account, cart or wishlist of a header: selected on its own, not as the whole header.
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    if (!block && isHeaderPart(partKey) && section.contains(target.closest("[data-sf-part]"))) {
+      onSelect({ sectionId: section.dataset.sfSection!, part: partKey, texts: [] });
+      return;
+    }
     const texts: string[] = [];
     // Platform branding (the footer's "Powered by") is not a setting: a click on it selects the section but points at no text.
     if (target.closest("[data-sf-locked]")) {
@@ -229,9 +262,41 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     onSelect({ sectionId: section.dataset.sfSection!, blockId: block?.dataset.sfBlock, texts, image: imageSource(target.closest("img")), text: textUnderPointer(event, target), card: cardIndex >= 0 ? cardIndex : undefined, product: cardIndex >= 0 ? card?.dataset.sfProduct : undefined, collection: cardIndex >= 0 ? card?.dataset.sfCollection : undefined });
   };
 
+  /** A press on an element selects it at once and may turn into a drag of it (the overlay watches the pointer move). */
+  const handlePointerDown = (event: React.PointerEvent) => {
+    if (event.button !== 0 || !onSelect) return;
+    const target = event.target as HTMLElement;
+    const section = target.closest<HTMLElement>("[data-sf-section]");
+    if (!section || target.closest("[data-sf-inline-editing], [data-sf-locked]")) return;
+    const block = target.closest<HTMLElement>("[data-sf-block]");
+    const sectionId = section.dataset.sfSection!;
+    const blockId = block?.dataset.sfBlock;
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    const part = !blockId && isHeaderPart(partKey) ? partKey : undefined;
+    press.current = { x: event.clientX, y: event.clientY, target };
+    if (sectionId !== selectedSectionId || (blockId ?? null) !== (selectedBlockId ?? null) || (part ?? null) !== (selectedPart ?? null)) onSelect({ sectionId, blockId, part, texts: [] });
+  };
+
+  /** Right-click: selects what is under the pointer and opens its menu (move, duplicate, copy, paste, styles, lock, remove). */
+  const handleContextMenu = (event: React.MouseEvent) => {
+    const target = event.target as HTMLElement;
+    const section = target.closest<HTMLElement>("[data-sf-section]");
+    if (!section || !onSelect) return;
+    event.preventDefault();
+    const block = target.closest<HTMLElement>("[data-sf-block]");
+    onSelect({ sectionId: section.dataset.sfSection!, blockId: block?.dataset.sfBlock, texts: [] });
+    setMenu({ x: event.clientX, y: event.clientY });
+  };
+
   /** Double-click on text: edit it right there. Enter keeps it, Escape puts the old words back. */
   const handleDoubleClick = (event: React.MouseEvent) => {
     const target = event.target as HTMLElement;
+    // Double-click on a picture of the selected element: open its upload control.
+    if (target.closest("img") && elementTools && elementTools.images.length > 0 && !elementTools.disabled && !elementTools.locked) {
+      event.preventDefault();
+      elementTools.onOpenImages();
+      return;
+    }
     if (!onEditText || target.closest("[data-sf-inline-editing], [data-sf-locked]")) return;
     const node = textNodeUnderPointer(event, target);
     const element = node?.parentElement;
@@ -255,7 +320,9 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
     const target = event.target as HTMLElement;
     const section = target.closest<HTMLElement>("[data-sf-section]")?.dataset.sfSection;
     const blockId = target.closest<HTMLElement>("[data-sf-block]")?.dataset.sfBlock;
-    setHover((prev) => (section ? (prev?.sectionId === section && prev.blockId === blockId ? prev : { sectionId: section, blockId }) : prev ? null : prev));
+    const partKey = target.closest<HTMLElement>("[data-sf-part]")?.dataset.sfPart;
+    const part = !blockId && isHeaderPart(partKey) ? partKey : undefined;
+    setHover((prev) => (section ? (prev?.sectionId === section && prev.blockId === blockId && prev.part === part ? prev : { sectionId: section, blockId, part }) : prev ? null : prev));
   };
 
   // Every frame but a gallery thumbnail is a device screen: its own window of the device's width, so the theme answers with its
@@ -271,6 +338,9 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
         ref={pageRef}
         onClickCapture={handleClick}
         onDoubleClick={inspecting ? handleDoubleClick : undefined}
+        onContextMenu={inspecting && elementTools ? handleContextMenu : undefined}
+        onPointerDownCapture={inspecting ? handlePointerDown : undefined}
+        onDragStart={inspecting ? (e) => e.preventDefault() : undefined}
         onMouseOver={inspecting ? handleOver : undefined}
         onMouseLeave={inspecting ? () => setHover(null) : undefined}
         className={cn("sf-frame", !isolated && "origin-top-left")}
@@ -285,7 +355,7 @@ export function ThemeFrame({ document, theme, groups, data, device = "desktop", 
           here (and every transition in a gallery thumbnail), so nothing waits to scroll into view or keeps animating. */}
       <style>{`.sf-frame [data-sf-reveal],.sf-frame [data-sf-reveal] .sf-word,.sf-frame .sf-up,.sf-frame .sf-hero-word{animation:none!important;transition:none!important;opacity:1!important;translate:none!important}.sf-frame[data-static] *{animation:none!important;transition:none!important}`}</style>
       {/* Selection and hover borders, drawn above the page (see selection-overlay.tsx). */}
-      {inspecting ? <SelectionOverlay frame={pageRef} selected={selected} hover={hover} labelFor={labelFor} card={cardTools} scale={scale} /> : null}
+      {inspecting ? <SelectionOverlay frame={pageRef} selected={selected} hover={hover} labelFor={labelFor} card={cardTools} tools={elementTools} menuAt={menu} onMenuClose={() => setMenu(null)} press={press} scale={scale} /> : null}
       {inspecting ? <style>{`.sf-frame[data-editing] [data-sf-section],.sf-frame[data-editing] [data-sf-block]{cursor:pointer}`}</style> : null}
     </>
   );

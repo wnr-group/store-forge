@@ -94,6 +94,35 @@ export function themeSettingsOf(theme: unknown): ThemeSettings | null {
   return settings as ThemeSettings;
 }
 
+/** The picture shapes a merchant can give every product card. `theme` leaves each theme's own shape alone. */
+export const CARD_RATIOS = { square: "1 / 1", portrait: "4 / 5", tall: "3 / 4", landscape: "4 / 3" } as const;
+export type CardRatio = keyof typeof CARD_RATIOS;
+export const isCardRatio = (v: unknown): v is CardRatio => typeof v === "string" && Object.prototype.hasOwnProperty.call(CARD_RATIOS, v);
+
+/**
+ * One rule that gives the picture of every product card the shape the merchant chose, in every theme (each look draws its own
+ * cards, with its own shape, but all of them mark the card with `data-sf-card` and size the picture with an `aspect-` class). Empty
+ * unless a shape was chosen, so a store that chose nothing is drawn exactly as before.
+ */
+export function cardRatioCss(theme: unknown): string {
+  const choice = themeSettingsOf(theme)?.layout?.cardImageRatio;
+  return isCardRatio(choice) ? `[data-sf-card] [class*="aspect-"]{aspect-ratio:${CARD_RATIOS[choice]}!important}` : "";
+}
+
+/** How many product columns a grid has on phones and on tablets, when the merchant chose (`theme` keeps each theme's own). */
+export const GRID_COLUMN_CHOICES = { mobile: ["1", "2", "3"], tablet: ["2", "3", "4"] } as const;
+
+/**
+ * Product grids with the number of columns the merchant chose for phones and tablets. Every look draws its grid as a list of
+ * product cards (`data-sf-card`), so one rule per device reaches them all. Empty unless a number was chosen.
+ */
+export function gridColumnsCss(theme: unknown): string {
+  const layout = themeSettingsOf(theme)?.layout as Record<string, unknown> | undefined;
+  const one = (value: unknown, allowed: readonly string[], query: string) =>
+    typeof value === "string" && allowed.includes(value) ? `@media ${query}{ul:has([data-sf-card]),ol:has([data-sf-card]){grid-template-columns:repeat(${value},minmax(0,1fr))!important}}` : "";
+  return one(layout?.gridColumnsTablet, GRID_COLUMN_CHOICES.tablet, "(min-width:768px) and (max-width:1279px)") + one(layout?.gridColumnsMobile, GRID_COLUMN_CHOICES.mobile, "(max-width:767px)");
+}
+
 /** CSS custom properties for one element's `style`; empty when there is no usable theme. */
 export function themeToStyle(theme: unknown): Record<string, string> {
   const settings = themeSettingsOf(theme);

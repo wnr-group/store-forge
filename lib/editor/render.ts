@@ -1,4 +1,5 @@
 import type { ComponentNode } from "@/lib/templates/document";
+import { HEADER_PARTS, PART_ORDER_SETTING_KEY, PARTS_SETTING_KEY, partOrderCss, readPartStyle } from "./parts";
 import { elementCss, isEmptyStyle, readStyle, type CssTarget } from "./style";
 
 /** Sections that must stay a plain, sticky element in the page flow: wrapping one would break the sticky header. */
@@ -19,10 +20,24 @@ export function collectCssTargets(documents: readonly ({ sections?: Record<strin
   for (const doc of documents) {
     for (const [id, section] of Object.entries(doc?.sections ?? {})) {
       if (hasStyleOverrides(section)) out.push({ id, style: readStyle(section.settings), textScope: false });
+      // The parts of a header (logo, search, account, cart, wishlist) are styled one by one through the selector that marks them.
+      if (section.settings?.[PARTS_SETTING_KEY]) {
+        for (const part of HEADER_PARTS) {
+          const style = readPartStyle(section.settings, part.key);
+          if (!isEmptyStyle(style)) out.push({ id: `part_${part.key}`, selector: `[data-sf-part=${part.key}]`, style, textScope: part.key !== "logo" });
+        }
+      }
       collectBlocks(section.blocks, out);
     }
   }
   return out;
 }
 
-export const documentsCss = (documents: Parameters<typeof collectCssTargets>[0]): string => elementCss(collectCssTargets(documents));
+/** The place the merchant gave the parts of a header (see `partOrderCss`), for every header in the given documents. */
+function headerOrderCss(documents: Parameters<typeof collectCssTargets>[0]): string {
+  let css = "";
+  for (const doc of documents) for (const section of Object.values(doc?.sections ?? {})) if (section.settings?.[PART_ORDER_SETTING_KEY]) css += partOrderCss(section.settings);
+  return css;
+}
+
+export const documentsCss = (documents: Parameters<typeof collectCssTargets>[0]): string => elementCss(collectCssTargets(documents)) + headerOrderCss(documents);

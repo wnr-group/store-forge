@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { StoreLink as Link } from "@/components/storefront/store-link";
 import { Heart, Menu, Search, ShoppingBag, X } from "lucide-react";
+import { AccountLink } from "@/components/storefront/account-link";
 import { SearchButton, SearchField } from "@/components/storefront/search-overlay";
 import { AccountMenu } from "@/components/storefront/account-menu";
 import { useOptionalWishlist } from "@/components/storefront/wishlist/wishlist-provider";
 import { useOptionalCart } from "@/components/storefront/cart/cart-provider";
 import { cn } from "@/lib/utils";
-import { LogoLockup, imageLogoStyle, readLogo } from "../../logo";
+import { LogoLink, LogoLockup, LogoPicture, imageLogoStyle, readLogo } from "../../logo";
+import { HeaderPartsStyle } from "../../header-parts";
 import { renderBlockComponent } from "../../blocks";
 import { resolveImage } from "../../ui";
 import { SHELL } from "./shell";
@@ -47,24 +48,26 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
   const sfProps = isPreview && sectionId ? { "data-sf-section": sectionId } : {};
   const logoSrc = resolveImage(node.settings?.logoImage).url ?? resolveImage(store.logo_path).url;
   const logo = readLogo(node.settings, store.name);
+  const mobileSrc = resolveImage(node.settings?.logoMobileImage).url;
   const menu = blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], context, blockId));
   // 40px wide on phones, so five icons still leave the logo room on a 320px screen; 44px tall everywhere.
   const iconBtn = cn("inline-flex h-11 w-10 shrink-0 sm:w-11 items-center justify-center rounded-full text-foreground/80 transition-colors duration-200 hover:bg-muted hover:text-foreground", FOCUS);
 
   return (
     <header className={cn("z-40 bg-background", sticky && "sticky top-0", showSeparator && "border-b border-border")} {...sfProps}>
+      <HeaderPartsStyle settings={node.settings} />
       <div className={cn(SHELL, "grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-4 md:h-20 lg:h-[88px] lg:grid-cols-[1fr_auto_1fr]")}>
-        <Link href="/" aria-label={store.name} title={store.name} className={cn("flex min-w-0 max-w-full items-center gap-3 justify-self-start overflow-x-clip", FOCUS)}>
+        <LogoLink logo={logo} aria-label={store.name} title={store.name} className={cn("flex min-w-0 max-w-full items-center gap-3 justify-self-start overflow-x-clip", FOCUS)}>
           {logo.type !== "image" ? (
             <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-9 object-contain object-left lg:h-11" textClassName="text-[1.125rem] sm:text-[1.375rem] tracking-[0.02em] text-foreground lg:text-[1.75rem]" textStyle={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }} />
           ) : logoSrc ? (
-            <Image src={logoSrc} alt={store.name} width={logoWidth} height={44} className="h-9 min-w-0 object-contain object-left lg:h-11" style={{ ...imageLogoStyle(logo, logoWidth), ...(logo.align === "left" ? { maxWidth: `min(100%, ${logoWidth}px)` } : {}) }} />
+            <LogoPicture src={logoSrc} mobileSrc={mobileSrc} alt={store.name} width={logoWidth} height={44} className="h-9 min-w-0 object-contain object-left lg:h-11" style={{ ...imageLogoStyle(logo, logoWidth), ...(logo.align === "left" ? { maxWidth: `min(100%, ${logoWidth}px)` } : {}) }} />
           ) : (
             <span className="flex size-11 shrink-0 sm:size-12 items-center justify-center rounded-full bg-primary text-[1.0625rem] leading-none tracking-[0.04em] text-primary-foreground ring-1 ring-inset ring-accent/60" style={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }}>
               <span aria-hidden>{initialsOf(store.name)}</span>
             </span>
           )}
-        </Link>
+        </LogoLink>
 
         {blockOrder.length > 0 ? (
           <nav aria-label="Main" className={cn("hidden translate-y-[5px] items-center gap-8 lg:flex xl:gap-10", NAV_LINKS)}>
@@ -77,13 +80,15 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
         {/* Nudged with `top`, never `translate`: a translated box would hold the search panel and the account menu, which are
             positioned against the screen. */}
         <div className="relative top-[5px] flex items-center gap-0 justify-self-end sm:gap-1 md:gap-0">
+          <span data-sf-part="search" className="contents">
           <SearchField className="mr-2 hidden w-56 xl:block 2xl:w-64" />
           <SearchButton className={cn(iconBtn, "xl:hidden")}>
             <Search className="size-[19px]" strokeWidth={1.4} aria-hidden />
           </SearchButton>
+          </span>
           <AccountMenu storeSlug={store.slug} className={iconBtn} />
           {wishlist ? (
-            <Link href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "relative")}>
+            <Link data-sf-part="wishlist" href="/wishlist" prefetch={false} aria-label={wishlist.ready && wishlist.count > 0 ? `Wishlist, ${wishlist.count} ${wishlist.count === 1 ? "item" : "items"}` : "Wishlist"} className={cn(iconBtn, "relative")}>
               <Heart className="size-[19px]" strokeWidth={1.4} aria-hidden />
               {wishlist.ready && wishlist.count > 0 ? (
                 <span aria-hidden className="absolute right-1 top-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[9px] font-medium leading-none text-primary-foreground">
@@ -92,8 +97,9 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
               ) : null}
             </Link>
           ) : null}
+          {node.settings?.addAccount === true ? <AccountLink className={iconBtn} /> : null}
           {cart ? (
-            <button type="button" onClick={cart.openDrawer} aria-label={cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag"} className={cn(iconBtn, "relative")}>
+            <button type="button" data-sf-part="cart" onClick={cart.openDrawer} aria-label={cart.ready && cart.count > 0 ? `Bag, ${cart.count} ${cart.count === 1 ? "item" : "items"}` : "Bag"} className={cn(iconBtn, "relative")}>
               <ShoppingBag className="size-[19px]" strokeWidth={1.4} aria-hidden />
               {cart.ready && cart.count > 0 ? (
                 <span aria-hidden className="absolute right-1 top-1 flex size-[18px] items-center justify-center rounded-full bg-primary text-[9px] font-medium leading-none text-primary-foreground">

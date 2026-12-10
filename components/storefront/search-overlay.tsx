@@ -1,17 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { useStoreHref } from "@/components/storefront/store-link";
-import { Search, X } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { StoreLink, useStoreHref } from "@/components/storefront/store-link";
+import { ArrowRight, Search, X } from "lucide-react";
 
 /**
- * Search from anywhere: the header's search icon opens this panel over the current page (no route change). Enter goes to
- * the store's /search page with the term. Pressing "/" opens it too.
+ * The navbar's search icon. A click opens a compact search card over the page, set in the theme's heading font on a
+ * dimmed, softly blurred backdrop. Enter goes to the store's /search page with the term; Escape, the close button or a click on the backdrop
+ * closes it. Pressing "/" opens it too. The overlay is drawn inside the theme's own wrapper (so it keeps the theme's colours and
+ * fonts) but outside the header (so a header with a blur or a transform cannot trap it).
  */
 export function SearchButton({ className, children }: { className?: string; children: React.ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [host, setHost] = useState<Element | null>(null);
+
+  const show = useCallback(() => {
+    const el = trigger.current;
+    setHost(el?.closest(".sf-theme") ?? el?.ownerDocument.body ?? null);
+    setOpen(true);
+  }, []);
+
+  const hide = useCallback(() => {
+    setOpen(false);
+    trigger.current?.focus();
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -19,19 +34,19 @@ export function SearchButton({ className, children }: { className?: string; chil
       const typing = t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
       if (e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
-        setOpen(true);
+        show();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [show]);
 
   return (
     <>
-      <button type="button" aria-label="Search the store" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={className}>
+      <button ref={trigger} type="button" aria-label="Search the store" aria-haspopup="dialog" aria-expanded={open} onClick={show} className={className}>
         {children}
       </button>
-      {open ? <SearchPanel onClose={() => setOpen(false)} /> : null}
+      {open && host ? createPortal(<SearchPanel onClose={hide} />, host) : null}
     </>
   );
 }
@@ -44,12 +59,13 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     input.current?.focus();
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const doc = input.current?.ownerDocument ?? document;
+    const prev = doc.body.style.overflow;
+    doc.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
+      doc.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
@@ -62,18 +78,41 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
     router.push(href(`/search?q=${encodeURIComponent(q)}`));
   }
 
+  const ready = term.trim().length > 0;
+
   return (
-    <div data-sf-overlay="" className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Search the store">
-      <button type="button" aria-label="Close search" tabIndex={-1} onClick={onClose} className="absolute inset-0 animate-in bg-foreground/40 backdrop-blur-[2px] duration-200 fade-in-0" />
-      <div className="relative mx-3 mt-3 animate-in rounded-lg border border-border bg-background p-4 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)] duration-200 slide-in-from-top-4 fade-in-0 sm:mx-auto sm:mt-[88px] sm:max-w-xl sm:p-5">
-        <form role="search" onSubmit={submit} className="flex h-12 items-center gap-3 rounded-md border border-border bg-white pl-4 pr-1.5 focus-within:border-foreground">
-          <Search className="size-[18px] shrink-0 text-[color:var(--sf-color-muted)]" strokeWidth={1.5} aria-hidden />
-          <input ref={input} value={term} onChange={(e) => setTerm(e.target.value)} type="search" name="q" placeholder="Search products" aria-label="Search this store" autoComplete="off" className="h-full min-w-0 flex-1 appearance-none bg-transparent p-0 text-[16px] leading-none outline-none placeholder:text-[color:var(--sf-color-muted)] [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden" />
-          <button type="button" onClick={onClose} aria-label="Close search" className="sf-hit flex size-9 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-muted">
-            <X className="size-5" strokeWidth={1.5} aria-hidden />
-          </button>
+    <div data-sf-overlay="" className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh] sm:pt-[16vh]" role="dialog" aria-modal="true" aria-label="Search the store">
+      <button type="button" aria-label="Close search" tabIndex={-1} onClick={onClose} className="absolute inset-0 animate-in cursor-default bg-foreground/30 backdrop-blur-sm duration-200 fade-in-0 motion-reduce:animate-none" />
+      <div className="relative w-full max-w-xl animate-in overflow-hidden rounded-[10px] border border-foreground/10 bg-background shadow-[0_40px_90px_-30px_rgb(0_0_0/0.55)] duration-300 zoom-in-95 slide-in-from-top-3 fade-in-0 motion-reduce:animate-none">
+        <form role="search" onSubmit={submit}>
+          <div className="group relative flex items-center gap-3 px-5 py-4">
+            <Search className="size-5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
+            <input
+              ref={input}
+              value={term}
+              onChange={(e) => setTerm(e.target.value)}
+              type="search"
+              name="q"
+              placeholder="Search products"
+              aria-label="Search this store"
+              autoComplete="off"
+              className="h-9 min-w-0 flex-1 appearance-none bg-transparent p-0 text-lg leading-none outline-none placeholder:text-foreground/35 [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden"
+              style={{ fontFamily: "var(--sf-font-heading, inherit)" }}
+            />
+            <button type="submit" disabled={!ready} aria-label="Search" className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-primary text-primary-foreground transition-all duration-200 enabled:hover:opacity-90 disabled:scale-75 disabled:opacity-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
+            </button>
+            <button type="button" onClick={onClose} aria-label="Close search" className="sf-hit grid size-9 shrink-0 place-items-center rounded-[6px] text-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <X className="size-[18px]" strokeWidth={1.75} aria-hidden />
+            </button>
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-foreground/10" />
+            <span aria-hidden className="absolute inset-x-0 bottom-0 h-px origin-left scale-x-0 bg-primary transition-transform duration-500 ease-out group-focus-within:scale-x-100 motion-reduce:transition-none" />
+          </div>
         </form>
-        <p className="pt-3 text-[13px] text-[color:var(--sf-color-muted)]">Type what you are looking for and press Enter.</p>
+        <div className="flex items-center justify-between gap-4 bg-muted/50 px-5 py-3 text-xs text-foreground/55">
+          <span>{ready ? <>Press <kbd className="rounded-[4px] border border-foreground/20 bg-background px-1.5 py-0.5 text-[10px]">Enter</kbd> to search</> : "Type a product, a category or a brand."}</span>
+          <StoreLink href="/collections" onClick={onClose} className="shrink-0 underline-offset-4 transition-colors hover:text-foreground hover:underline">Browse collections</StoreLink>
+        </div>
       </div>
     </div>
   );
