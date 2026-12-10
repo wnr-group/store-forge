@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { faviconMetadata, faviconUrlFromTheme, homeMetadata, isTenantStoreImagePath, PLATFORM_ICONS } from "@/lib/storefront/seo";
+import { catalogImageUrl, faviconMetadata, faviconUrlFromTheme, homeMetadata, isTenantStoreImagePath, PLATFORM_ICONS, robotsMetadata, shareImageFromTheme, shareMetadata, storeTitle } from "@/lib/storefront/seo";
+import { readFileSync } from "node:fs";
 
 /** Home page SEO text and the store's tab icon: pure helpers, no I/O. */
 
@@ -20,7 +21,7 @@ describe("homeMetadata", () => {
   it("falls back to the store name and description (as before the SEO fields existed)", () => {
     for (const none of [{}, { meta_title: null, meta_description: null }, { meta_title: undefined, meta_description: undefined }]) {
       const m = homeMetadata({ ...store, ...none });
-      expect(m.title).toBe("Acme Candles");
+      expect(m.title).toEqual({ absolute: "Acme Candles" });
       expect(m.description).toBe("Hand-poured soy candles.");
     }
   });
@@ -30,13 +31,13 @@ describe("homeMetadata", () => {
     expect(titleOnly.title).toEqual({ absolute: "Custom" });
     expect(titleOnly.description).toBe("Hand-poured soy candles.");
     const descriptionOnly = homeMetadata({ ...store, meta_description: "Custom text" });
-    expect(descriptionOnly.title).toBe("Acme Candles");
+    expect(descriptionOnly.title).toEqual({ absolute: "Acme Candles" });
     expect(descriptionOnly.description).toBe("Custom text");
   });
 
   it("treats whitespace-only values as not set", () => {
     const m = homeMetadata({ ...store, meta_title: "   ", meta_description: "\n\t " });
-    expect(m.title).toBe("Acme Candles");
+    expect(m.title).toEqual({ absolute: "Acme Candles" });
     expect(m.description).toBe("Hand-poured soy candles.");
   });
 
@@ -51,9 +52,9 @@ describe("homeMetadata", () => {
     expect(m.description).toBe("Text");
   });
 
-  it("makes the custom title absolute, so the platform's `%s | name` template is not appended; the fallback stays a plain string", () => {
+  it("makes the custom title absolute, so the platform's `%s | name` template is not appended; the fallback too", () => {
     expect(homeMetadata({ ...store, meta_title: "Custom" }).title).toEqual({ absolute: "Custom" });
-    expect(typeof homeMetadata(store).title).toBe("string");
+    expect(homeMetadata(store).title).toEqual({ absolute: "Acme Candles" });
   });
 
   it("carries the same text into Open Graph and Twitter (the plain title, without the template)", () => {
@@ -231,5 +232,84 @@ describe("PLATFORM_ICONS (the fallback declared by the root layout)", () => {
         { url: "/icon.png", type: "image/png", sizes: "512x512" },
       ],
     });
+  });
+});
+
+describe("robotsMetadata", () => {
+  const brand = (allowSearchIndexing: unknown) => ({ settings: { brand: { allowSearchIndexing } } });
+
+  it("is noindex only for exactly false", () => {
+    expect(robotsMetadata(brand(false))).toEqual({ robots: { index: false } });
+    for (const theme of [brand(true), brand(undefined), brand("false"), brand(0), brand(null), {}, null, undefined, { settings: { brand: "x" } }]) expect(robotsMetadata(theme)).toEqual({});
+  });
+});
+
+describe("shareImageFromTheme", () => {
+  const brand = (shareImage: unknown) => ({ settings: { brand: { shareImage } } });
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE));
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("is the absolute public URL of a store image", () => {
+    expect(shareImageFromTheme(brand({ path: `${TENANT}/store/share.jpg`, alt: "x" }))).toBe(`${STORAGE}/${TENANT}/store/share.jpg`);
+  });
+
+  it("is null for nothing, a theme asset, another address or another folder", () => {
+    for (const value of [null, undefined, "https://evil.example/a.jpg", { asset: "maison/hero.jpg" }, { path: `${TENANT}/p1/a.jpg` }, { path: `${TENANT}/store/a.svg` }]) expect(shareImageFromTheme(brand(value))).toBeNull();
+    expect(shareImageFromTheme(null)).toBeNull();
+  });
+});
+
+describe("catalogImageUrl", () => {
+  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", SUPABASE));
+  afterEach(() => vi.unstubAllEnvs());
+  const id = "33333333-3333-4333-8333-333333333333";
+
+  it("serves a product, collection or category picture from the public bucket", () => {
+    for (const path of [`${TENANT}/p1/a.jpg`, `${TENANT}/collections/c1/a.png`, `${TENANT}/categories/k1/a.webp`]) expect(catalogImageUrl(path)).toBe(`${STORAGE}/${path}`);
+  });
+
+  it("uses the 960 copy of a larger picture, and the file itself otherwise", () => {
+    expect(catalogImageUrl(`${TENANT}/p1/${id}.r1600.webp`)).toBe(`${STORAGE}/${TENANT}/p1/${id}.r960.webp`);
+    expect(catalogImageUrl(`${TENANT}/p1/${id}.r480.webp`)).toBe(`${STORAGE}/${TENANT}/p1/${id}.r480.webp`);
+  });
+
+  it("is null for anything that is not an image path in a tenant folder", () => {
+    for (const path of [null, undefined, 4, "", "a.jpg", "https://evil.example/a.jpg", "/themes/maison/a.jpg", `${TENANT}/p1/../a.jpg`, `${TENANT}/p1/clip.mp4`, `${TENANT}//a.jpg`]) expect(catalogImageUrl(path)).toBeNull();
+  });
+});
+
+describe("shareMetadata", () => {
+  it("writes no image or description key when there is none", () => {
+    expect(shareMetadata({ title: "T", description: "  ", siteName: "S", image: null })).toEqual({ openGraph: { title: "T", siteName: "S", type: "website" } });
+  });
+
+  it("carries the image into the home page's large card", () => {
+    const m = homeMetadata(store, "https://cdn.example/s.jpg");
+    expect(m.openGraph).toMatchObject({ images: [{ url: "https://cdn.example/s.jpg" }] });
+    expect(m.twitter).toMatchObject({ card: "summary_large_image" });
+    expect(homeMetadata(store).twitter).toMatchObject({ card: "summary" });
+  });
+});
+
+describe("storeTitle", () => {
+  it("names the store alone, and each page before it", () => {
+    expect(storeTitle("Acme Candles")).toEqual({ absolute: "Acme Candles", template: "%s | Acme Candles" });
+  });
+
+  it("keeps one place for the page's name, whatever the store is called", () => {
+    for (const name of ["100%s", "%%s deals", "%%%ss", "50% sale", "A %S"]) {
+      const { absolute, template } = storeTitle(name);
+      expect(absolute).toBe(name);
+      expect(template.split("%s")).toHaveLength(2);
+      expect(template.startsWith("%s | ")).toBe(true);
+    }
+    expect(storeTitle("50% off").template).toBe("%s | 50% off");
+  });
+});
+
+describe("platform titles are untouched", () => {
+  it("the root layout still appends the platform name, and the dashboard keeps its own template", () => {
+    expect(readFileSync("app/layout.tsx", "utf8")).toContain("template: `%s | ${platformName}`");
+    expect(readFileSync("app/(dashboard)/layout.tsx", "utf8")).toContain("template:");
   });
 });

@@ -81,7 +81,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
   const ready = term.trim().length > 0;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh] sm:pt-[16vh]" role="dialog" aria-modal="true" aria-label="Search the store">
+    <div data-sf-overlay="" className="fixed inset-0 z-[70] flex items-start justify-center px-4 pt-[12vh] sm:pt-[16vh]" role="dialog" aria-modal="true" aria-label="Search the store">
       <button type="button" aria-label="Close search" tabIndex={-1} onClick={onClose} className="absolute inset-0 animate-in cursor-default bg-foreground/30 backdrop-blur-sm duration-200 fade-in-0 motion-reduce:animate-none" />
       <div className="relative w-full max-w-xl animate-in overflow-hidden rounded-[10px] border border-foreground/10 bg-background shadow-[0_40px_90px_-30px_rgb(0_0_0/0.55)] duration-300 zoom-in-95 slide-in-from-top-3 fade-in-0 motion-reduce:animate-none">
         <form role="search" onSubmit={submit}>
@@ -102,7 +102,7 @@ function SearchPanel({ onClose }: { onClose: () => void }) {
             <button type="submit" disabled={!ready} aria-label="Search" className="grid size-9 shrink-0 place-items-center rounded-[6px] bg-primary text-primary-foreground transition-all duration-200 enabled:hover:opacity-90 disabled:scale-75 disabled:opacity-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <ArrowRight className="size-4" strokeWidth={2} aria-hidden />
             </button>
-            <button type="button" onClick={onClose} aria-label="Close search" className="grid size-9 shrink-0 place-items-center rounded-[6px] text-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+            <button type="button" onClick={onClose} aria-label="Close search" className="sf-hit grid size-9 shrink-0 place-items-center rounded-[6px] text-foreground/60 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <X className="size-[18px]" strokeWidth={1.75} aria-hidden />
             </button>
             <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-foreground/10" />

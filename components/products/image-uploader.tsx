@@ -41,6 +41,9 @@ type Props = {
   purpose?: ImagePurpose;
 };
 
+const UNPROCESSED_SHARE_IMAGE =
+  "This picture could not be optimised, so it was uploaded as it is. Some apps may not show it. Try a standard JPEG or PNG around 1200 × 630 pixels.";
+
 /** PUT the file to a Supabase signed upload URL with real progress (same wire format as supabase-js uploadToSignedUrl). */
 export function putWithProgress(signedUrl: string, file: Blob, onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -110,8 +113,11 @@ export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, 
           ? await uploadPrepared(p, target, deps, (progress) => patch(items[i].key, { progress }))
           : ({ ok: false, error: "Upload not permitted" } as const);
         // Only the main path is kept; the smaller sizes follow from its name and are never stored.
-        if (out.ok) patch(items[i].key, { path: out.path, status: "done", progress: 100 });
-        else {
+        if (out.ok) {
+          patch(items[i].key, { path: out.path, status: "done", progress: 100 });
+          // A sharing picture that could not be converted still uploads, but other apps may not be able to show it.
+          if (purpose === "social" && p.kind === "original") setNotice(UNPROCESSED_SHARE_IMAGE);
+        } else {
           patch(items[i].key, { status: "error", error: out.error });
           if ("cleanupError" in out && out.cleanupError) cleanupProblems.push(out.cleanupError);
         }
@@ -123,6 +129,7 @@ export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, 
   }
 
   const remove = (item: ImageItem) => {
+    setNotice(null);
     onChange((prev) => prev.filter((i) => i.key !== item.key));
     if (item.preview) URL.revokeObjectURL(item.preview);
     // A file that was uploaded but never saved stays in the bucket (see docs/NEXTJS_ARCHITECTURE_CLEANUP.md); files that were
@@ -143,13 +150,14 @@ export function ImageUploader({ value, onChange, scope, ownerId, max, disabled, 
   return (
     <div className="space-y-3">
       {value.length > 0 ? (
-        <ul className={cn("grid gap-3", single ? "max-w-48 grid-cols-1" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
+        <ul className={cn("grid gap-3", single ? (purpose === "social" ? "w-full grid-cols-1" : "max-w-48 grid-cols-1") : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
           {value.map((item, index) => {
             const src = item.preview ?? publicImageUrl(item.path);
             return (
               <li key={item.key} className="group relative overflow-hidden rounded-lg border bg-muted">
-                <div className="relative aspect-square">
-                  {src ? <Image src={src} alt={item.altText ?? ""} fill sizes="200px" unoptimized={Boolean(item.preview)} className={cn("object-cover transition-opacity", item.status !== "done" && "opacity-50")} /> : null}
+                {/* A sharing picture is shown the shape link previews show it. */}
+                <div className={cn("relative", purpose === "social" ? "aspect-[1.91/1]" : "aspect-square")}>
+                  {src ? <Image src={src} alt={item.altText ?? ""} fill sizes={purpose === "social" ? "320px" : "200px"} unoptimized={Boolean(item.preview)} className={cn("object-cover transition-opacity", item.status !== "done" && "opacity-50")} /> : null}
                   {item.status === "uploading" ? (
                     <div className="absolute inset-x-2 bottom-2" role="progressbar" aria-valuenow={item.progress} aria-valuemin={0} aria-valuemax={100} aria-label="Upload progress">
                       <div className="h-1.5 overflow-hidden rounded-full bg-background/80">

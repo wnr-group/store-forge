@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { categoryDocument } from "@/lib/storefront/documents";
-import { getCategoryPage } from "@/services/storefront.service";
+import { catalogImageUrl, shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
+import { getCategoryPage, getPublishedTheme } from "@/services/storefront.service";
 
 /**
  * One category of the store: the trail to it, its subcategories and the products assigned to it directly. "Not found" when the
@@ -16,7 +17,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug, categorySlug } = await params;
   const page = await getCategoryPage(slug, categorySlug);
   if (!page) return { title: "Page not found" };
-  return { title: `${page.resource.name} | ${page.store.name}`, description: page.resource.description ?? undefined };
+  const title = page.resource.name;
+  const description = page.resource.description ?? undefined;
+  const image = catalogImageUrl(page.resource.image_path) ?? shareImageFromTheme(await getPublishedTheme(slug));
+  return { title, description, ...shareMetadata({ title: `${title} | ${page.store.name}`, description: description || page.store.description, siteName: page.store.name, image }) };
 }
 
 export default async function CategoryPage({ params }: Params) {

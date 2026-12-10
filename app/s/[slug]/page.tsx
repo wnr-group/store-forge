@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { TemplateView } from "@/components/storefront/templates";
-import { homeMetadata } from "@/lib/storefront/seo";
+import { homeMetadata, shareImageFromTheme } from "@/lib/storefront/seo";
 import type { TemplateDocument } from "@/lib/templates/document";
 import { resolveTemplateKey, resolveTemplateSettings, savedFromPublic } from "@/lib/templates/resolve";
-import { getPublicStorefront, getPublishedDesign } from "@/services/storefront.service";
+import { getPublicStorefront, getPublishedDesign, getPublishedTheme } from "@/services/storefront.service";
 
 /** The public storefront: everything comes from the StoreForge API (GET public storefront) and renders with the store's own template settings. */
 
@@ -14,10 +14,10 @@ type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  if (!slug || slug !== slug.toLowerCase()) return { title: "Store not found" };
+  if (!slug || slug !== slug.toLowerCase()) return { title: { absolute: "Store not found" } };
   const store = await getPublicStorefront(slug);
   // Home page only: the store's own SEO title and description, falling back to its name and description (see lib/storefront/seo.ts).
-  return store ? homeMetadata(store) : { title: "Store not found" };
+  return store ? homeMetadata(store, shareImageFromTheme(await getPublishedTheme(slug))) : { title: { absolute: "Store not found" } };
 }
 
 export default async function StorefrontPage({ params }: Params) {

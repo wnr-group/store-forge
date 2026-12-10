@@ -31,7 +31,7 @@ export function ConsentBanner() {
     setReopened(false);
   };
   return (
-    <section aria-label="Cookie consent" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-md border border-border bg-background p-4 text-[13px] text-foreground shadow-md sm:left-auto sm:right-3 sm:mx-0">
+    <section data-consent-question aria-label="Cookie consent" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-md border border-border bg-background p-4 text-[13px] text-foreground shadow-md sm:left-auto sm:right-3 sm:mx-0">
       <p className="font-medium">Help us improve this store</p>
       <p className="mt-1 text-muted-foreground">
         {consentCopy(services)} The store works the same if you say no.

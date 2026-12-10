@@ -140,7 +140,7 @@ export function CartPageSection({ context, sectionId }: SectionProps) {
                       <p className={cn("mt-1.5 text-[14px]", MUTED)}>{meta}</p>
                       <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-5">
                         <QtyStepper pill value={line.quantity} onChange={(n) => cart.setQuantity(line.key, n)} label={line.name} />
-                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className={cn("inline-flex items-center gap-2 text-[14px] transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", MUTED)}>
+                        <button type="button" onClick={() => cart.remove(line.key)} aria-label={`Remove ${line.name}`} className={cn("sf-hit inline-flex items-center gap-2 text-[14px] transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", MUTED)}>
                           <Trash2 className="size-4" strokeWidth={1.5} aria-hidden />
                           Remove
                         </button>
@@ -192,7 +192,7 @@ export function CartPageSection({ context, sectionId }: SectionProps) {
 
       {ready && hasLines ? (
         // Phones: the total and the checkout button stay in reach while the lines scroll.
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden" style={pageStyle(context.theme)}>
+        <div data-sf-buy-bar className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:hidden" style={pageStyle(context.theme)}>
           <div className="mx-auto flex max-w-xl items-center gap-4">
             <div className="shrink-0">
               <p className={cn("text-[11px] [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.16em)]", MUTED)}>Total</p>

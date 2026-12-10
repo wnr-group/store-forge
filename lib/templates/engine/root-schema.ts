@@ -8,6 +8,7 @@ import { isFontKey, isValidWeight, type FontKey } from "./fonts";
 import { componentNodeSchema, groupTemplateSchema, pageTemplateSchema, socialLinksSchema } from "./schema";
 import { getForTenant } from "./tenant-cache";
 import { PAGES_GROUP, PAGE_KEYS } from "../../storefront/pages";
+import { isAcceptedWhatsappNumber, WHATSAPP_NUMBER_ERROR } from "../../storefront/whatsapp";
 
 /** The font a theme uses when `headingFont` / `bodyFont` is absent: the descriptor default, if it is a closed font key. */
 function defaultFont(descriptors: SettingDescriptor[], id: string): FontKey | undefined {
@@ -16,9 +17,9 @@ function defaultFont(descriptors: SettingDescriptor[], id: string): FontKey | un
 }
 
 /**
- * One theme group as a strict object of its compiled descriptors: every key optional, any other key rejected. The
- * typography group also carries the cross-field rule: a weight must be one the EFFECTIVE font provides (D21), the
- * chosen font or else the descriptor default.
+ * One theme group as a strict object of its compiled descriptors: every key optional, any other key rejected. The brand
+ * group also checks the WhatsApp number, which a descriptor cannot express. The typography group carries the cross-field
+ * rule: a weight must be one the EFFECTIVE font provides (D21), the chosen font or else the descriptor default.
  */
 function groupSchema(group: string, descriptors: SettingDescriptor[], tenantId: string | undefined): z.ZodTypeAny {
   // Social links keep the host-checked rule (one allowed host list per network, the same list the descriptors come from).
@@ -27,6 +28,14 @@ function groupSchema(group: string, descriptors: SettingDescriptor[], tenantId: 
     descriptors.filter((d) => d.group === group),
     { tenantId },
   ).schema.strict();
+  if (group === "brand") {
+    return schema.superRefine((brand, ctx) => {
+      const number = brand.whatsappNumber;
+      if (typeof number === "string" && !isAcceptedWhatsappNumber(number)) {
+        ctx.addIssue({ code: "custom", path: ["whatsappNumber"], message: WHATSAPP_NUMBER_ERROR });
+      }
+    });
+  }
   if (group !== "typography") return schema;
   return schema.superRefine((typography, ctx) => {
     for (const [font, weight] of [

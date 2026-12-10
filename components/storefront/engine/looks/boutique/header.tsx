@@ -50,19 +50,20 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
   const logo = readLogo(node.settings, store.name);
   const mobileSrc = resolveImage(node.settings?.logoMobileImage).url;
   const menu = blockOrder.map((blockId) => renderBlockComponent(blocks[blockId], context, blockId));
-  const iconBtn = cn("inline-flex size-11 items-center justify-center rounded-full text-foreground/80 transition-colors duration-200 hover:bg-muted hover:text-foreground", FOCUS);
+  // 40px wide on phones, so five icons still leave the logo room on a 320px screen; 44px tall everywhere.
+  const iconBtn = cn("inline-flex h-11 w-10 shrink-0 sm:w-11 items-center justify-center rounded-full text-foreground/80 transition-colors duration-200 hover:bg-muted hover:text-foreground", FOCUS);
 
   return (
     <header className={cn("z-40 bg-background", sticky && "sticky top-0", showSeparator && "border-b border-border")} {...sfProps}>
       <HeaderPartsStyle settings={node.settings} />
-      <div className={cn(SHELL, "grid h-16 grid-cols-[1fr_auto] items-center gap-4 md:h-20 lg:h-[88px] lg:grid-cols-[1fr_auto_1fr]")}>
-        <LogoLink logo={logo} aria-label={store.name} title={store.name} className={cn("flex min-w-0 items-center gap-3 justify-self-start", FOCUS)}>
+      <div className={cn(SHELL, "grid h-16 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-4 md:h-20 lg:h-[88px] lg:grid-cols-[1fr_auto_1fr]")}>
+        <LogoLink logo={logo} aria-label={store.name} title={store.name} className={cn("flex min-w-0 max-w-full items-center gap-3 justify-self-start overflow-x-clip", FOCUS)}>
           {logo.type !== "image" ? (
-            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-9 object-contain object-left lg:h-11" textClassName="text-[1.375rem] tracking-[0.02em] text-foreground lg:text-[1.75rem]" textStyle={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }} />
+            <LogoLockup logo={logo} src={logoSrc} width={logoWidth} imageClassName="h-9 object-contain object-left lg:h-11" textClassName="text-[1.125rem] sm:text-[1.375rem] tracking-[0.02em] text-foreground lg:text-[1.75rem]" textStyle={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }} />
           ) : logoSrc ? (
-            <LogoPicture src={logoSrc} mobileSrc={mobileSrc} alt={store.name} width={logoWidth} height={44} className="h-9 object-contain object-left lg:h-11" style={imageLogoStyle(logo, logoWidth)} />
+            <LogoPicture src={logoSrc} mobileSrc={mobileSrc} alt={store.name} width={logoWidth} height={44} className="h-9 min-w-0 object-contain object-left lg:h-11" style={{ ...imageLogoStyle(logo, logoWidth), ...(logo.align === "left" ? { maxWidth: `min(100%, ${logoWidth}px)` } : {}) }} />
           ) : (
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-[1.0625rem] leading-none tracking-[0.04em] text-primary-foreground ring-1 ring-inset ring-accent/60" style={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }}>
+            <span className="flex size-11 shrink-0 sm:size-12 items-center justify-center rounded-full bg-primary text-[1.0625rem] leading-none tracking-[0.04em] text-primary-foreground ring-1 ring-inset ring-accent/60" style={{ fontFamily: "var(--sf-font-heading)", fontWeight: "var(--sf-font-heading-weight, 500)" }}>
               <span aria-hidden>{initialsOf(store.name)}</span>
             </span>
           )}
@@ -76,7 +77,9 @@ export function BoutiqueHeader({ node, context, sectionId }: SectionProps) {
           <span className="hidden lg:block" />
         )}
 
-        <div className="flex translate-y-[5px] items-center gap-1 justify-self-end md:gap-0">
+        {/* Nudged with `top`, never `translate`: a translated box would hold the search panel and the account menu, which are
+            positioned against the screen. */}
+        <div className="relative top-[5px] flex items-center gap-0 justify-self-end sm:gap-1 md:gap-0">
           <span data-sf-part="search" className="contents">
           <SearchField className="mr-2 hidden w-56 xl:block 2xl:w-64" />
           <SearchButton className={cn(iconBtn, "xl:hidden")}>

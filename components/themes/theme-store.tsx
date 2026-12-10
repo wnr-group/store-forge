@@ -234,7 +234,7 @@ export function ThemeStore({ canManage, designLocked = false, data, deployed, st
           <AlertDialogHeader>
             <AlertDialogTitle>Switch to this theme?</AlertDialogTitle>
             <AlertDialogDescription>
-              The new theme replaces your unpublished edits. Your live store stays exactly as it is until you publish, and your products, collections, customers and orders are not touched. Anything you have published can be restored from version history.
+              The new theme replaces your unpublished edits. Your live store stays exactly as it is until you publish, and your products, collections, customers and orders are not touched. Anything you have published can be restored from version history. Six brand settings are kept: favicon, social sharing image, WhatsApp button, WhatsApp number, WhatsApp message and search engine visibility.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

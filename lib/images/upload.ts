@@ -13,7 +13,7 @@ export type UploadTarget = { path: string; token: string; signedUrl: string; wid
 
 /** The request entry for a prepared image: every smaller width class in ascending order, as the API requires. */
 export function uploadRequestFor(p: PreparedImage): UploadFileRequest {
-  if (p.kind === "original") return { type: p.type, size: p.file.size };
+  if (p.kind !== "variants") return { type: p.type, size: p.file.size };
   return {
     type: p.type,
     size: p.main.size,
@@ -40,7 +40,7 @@ export type UploadOutcome =
 export async function uploadPrepared(p: PreparedImage, target: UploadTarget, deps: UploadDeps, onProgress: (pct: number) => void): Promise<UploadOutcome> {
   const files: { url: string; file: Blob }[] = [];
   try {
-    if (p.kind === "original") files.push({ url: target.signedUrl, file: p.file });
+    if (p.kind !== "variants") files.push({ url: target.signedUrl, file: p.file });
     else {
       files.push({ url: target.signedUrl, file: p.main });
       for (const v of p.variants) {

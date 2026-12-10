@@ -242,6 +242,8 @@ function ImageField({ descriptor: d, value, disabled, error, onChange }: { descr
     else if (list.length === 0) onChange(undefined);
   };
 
+  const isShareImage = d.id === "shareImage";
+
   return (
     <div className="space-y-1.5">
       <Label className="text-xs font-medium">{d.label}</Label>
@@ -254,6 +256,8 @@ function ImageField({ descriptor: d, value, disabled, error, onChange }: { descr
       <div className={cn(disabled && "pointer-events-none opacity-60")}>
         <ImageUploader value={items} onChange={update} scope="store" purpose={purposeForSetting(d.id)} max={1} single disabled={disabled} label={d.label} />
       </div>
+      {isShareImage && items.length > 0 ? <p className="text-xs text-muted-foreground">Approximate link preview. Each app crops a little differently.</p> : null}
+      {isShareImage && d.help ? <p className="text-xs text-muted-foreground">{d.help}</p> : null}
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>
   );

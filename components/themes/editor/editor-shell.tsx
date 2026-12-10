@@ -24,6 +24,7 @@ import { applyInlineEdit, locateInlineEdit } from "@/lib/editor/inline";
 import { findSettingForClick } from "@/lib/editor/locate";
 import { themeFieldId, type ThemeTarget } from "@/lib/editor/theme-target";
 import { WORDING_GROUP } from "@/lib/storefront/wording";
+import { whatsappPublishProblem } from "@/lib/storefront/whatsapp";
 import type { CardContext } from "./card-elements";
 import { originalOf, readTextOverrides } from "@/lib/editor/text";
 import { PAGE_KEYS, PAGE_LABELS, routeForHref, withPageContent } from "@/lib/storefront/pages";
@@ -250,11 +251,14 @@ export function EditorShell({ init }: { init: EditorInit }) {
     return out;
   }, [presStore]);
   const hasLocalProblems = Object.keys(localProblems).length > 0 || Object.keys(presLocalProblems).length > 0;
+  // Shown under the number field and enforced by Publish, but not a local problem: the draft still saves.
+  const whatsappProblem = themeDocId ? whatsappPublishProblem(state.docs[themeDocId]?.document) : null;
   const problems = useMemo(() => {
     const merged: Record<string, Record<string, string>> = { ...serverProblems };
     for (const [id, p] of Object.entries(localProblems)) merged[id] = { ...merged[id], ...p };
+    if (themeDocId && whatsappProblem) merged[themeDocId] = { "settings.brand.whatsappNumber": whatsappProblem, ...merged[themeDocId] };
     return merged;
-  }, [serverProblems, localProblems]);
+  }, [serverProblems, localProblems, themeDocId, whatsappProblem]);
 
   const dirtyCount = dirtyDocs(state).length + dirtyEntries(presStore).length;
   const status: SaveStatus =
@@ -996,6 +1000,15 @@ export function EditorShell({ init }: { init: EditorInit }) {
     if (!saved.ok) {
       setPublishOpen(false);
       toast.error(saveFailureMessage(saved));
+      return;
+    }
+    // Read from the latest theme document, so one that was already saved, or restored from a version, is checked too.
+    const themeId = Object.values(stateRef.current.docs).find((d) => d.kind === "theme_settings")?.templateId;
+    const blocked = themeId ? whatsappPublishProblem(stateRef.current.docs[themeId].document) : null;
+    if (blocked) {
+      setPublishOpen(false);
+      onThemeTarget({ group: "brand", key: "whatsappNumber" });
+      toast.error(blocked);
       return;
     }
     try {

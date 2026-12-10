@@ -3,15 +3,19 @@ import { notFound } from "next/navigation";
 import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { productListDocument } from "@/lib/storefront/documents";
-import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
+import { shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
+import { getPublicStorefront, getPublishedFrame, getPublishedTheme } from "@/services/storefront.service";
 
 /** Every active product of the store. */
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const store = await getPublicStorefront((await params).slug);
-  return store ? { title: `All products | ${store.name}` } : { title: "Store not found" };
+  const { slug } = await params;
+  const store = await getPublicStorefront(slug);
+  if (!store) return { title: "Store not found" };
+  const title = "All products";
+  return { title, ...shareMetadata({ title: `${title} | ${store.name}`, description: store.description, siteName: store.name, image: shareImageFromTheme(await getPublishedTheme(slug)) }) };
 }
 
 export default async function ProductsPage({ params }: Params) {

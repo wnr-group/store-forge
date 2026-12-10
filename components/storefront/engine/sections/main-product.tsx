@@ -71,7 +71,7 @@ export function MainProductSection({ node, context, sectionId }: MainProductSect
         </div>
       ) : null}
       <div className={cn("grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-16", compact && !stacked && (mediaRight ? "lg:grid-cols-[minmax(0,44rem)_auto] lg:justify-center lg:gap-24" : "lg:grid-cols-[auto_minmax(0,44rem)] lg:justify-center lg:gap-24"))}>
-        <div className={cn("space-y-3", mediaRight && "lg:order-2", compact && !stacked && "lg:w-[calc((100svh-9rem)*0.68)] lg:min-w-[22rem]")}>
+        <div className={cn("space-y-3", mediaRight && "lg:order-2", compact && !stacked && "lg:w-[min(calc((100svh-9rem)*0.68),50vw)] lg:min-w-[22rem]")}>
           {stacked ? (
             stackedPaths.length > 0 ? (
               <ul className="space-y-3" aria-label="Product pictures" data-gallery="stacked">

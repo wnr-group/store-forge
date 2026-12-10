@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { displaySize, inspectImage } from "@/lib/images/inspect";
 import { fitSize, MAX_CANVAS_PIXELS, planImage, prepareImage, type ImageEnv, type PreparedImage } from "@/lib/images/process";
 import { PURPOSE_MAX_WIDTH, purposeForScope, purposeForSetting } from "@/lib/images/purpose";
+import { uploadRequestFor } from "@/lib/images/upload";
 
 /** Browser-side resizing before upload: header reading, the size plan, and the drawing/encoding steps with a fake canvas. */
 
@@ -160,15 +162,16 @@ describe("the size plan", () => {
 
 type FakeOptions = { webp?: boolean; alpha?: boolean; decodeFails?: boolean; size: { width: number; height: number } };
 function fakeEnv({ webp = true, alpha = false, decodeFails = false, size }: FakeOptions) {
-  const log = { draws: [] as { from: number; w: number; h: number }[], released: 0, decoded: 0, encodes: [] as { type: string; quality?: number }[], alphaChecks: 0 };
+  const log = { backgrounds: [] as string[], draws: [] as { from: number; w: number; h: number }[], released: 0, decoded: 0, encodes: [] as { type: string; quality?: number }[], alphaChecks: 0 };
   const env: ImageEnv = {
     async decode() {
       if (decodeFails) throw new Error("cannot decode");
       log.decoded++;
       return { source: "bitmap", ...size, close: () => {} };
     },
-    draw(from, w, h) {
+    draw(from, w, h, background) {
       log.draws.push({ from: from.width, w, h });
+      if (background) log.backgrounds.push(background);
       return { source: { w, h }, width: w, height: h, release: () => log.released++ };
     },
     async encode(surface, type, quality) {
@@ -289,5 +292,44 @@ describe("preparing an image", () => {
     const file = fileOf(new Uint8Array(64), "video/mp4");
     expect(await prepareImage(file, "banner", env)).toMatchObject({ kind: "original", reason: "not-an-image" });
     expect(log.decoded).toBe(0);
+  });
+});
+
+describe("social sharing images", () => {
+  it("is chosen for the shareImage setting only", () => {
+    expect(purposeForSetting("shareImage")).toBe("social");
+    expect(purposeForSetting("favicon")).toBe("logo");
+  });
+
+  it("becomes one JPEG, at most 1200 wide, on white, with no width class", async () => {
+    const { env, log } = fakeEnv({ size: { width: 4000, height: 2100 } });
+    const p = await prepareImage(fileOf(png(4000, 2100), "image/png", 2_000_000), "social", env);
+    expect(p).toMatchObject({ kind: "single", type: "image/jpeg" });
+    expect(log.draws.at(-1)).toMatchObject({ w: 1200, h: 630 });
+    // Only the final copy is filled, so transparency survives the halving steps until then.
+    expect(log.backgrounds).toEqual(["#ffffff"]);
+    expect(log.encodes).toEqual([{ type: "image/jpeg", quality: 0.85 }]);
+    expect(uploadRequestFor(p)).toEqual({ type: "image/jpeg", size: p.kind === "single" ? p.file.size : -1 });
+  });
+
+  it("redraws a small WebP too, without enlarging it", async () => {
+    const { env, log } = fakeEnv({ size: { width: 600, height: 315 } });
+    const p = await prepareImage(fileOf(webpLossy(600, 315), "image/webp", 20_000), "social", env);
+    expect(p).toMatchObject({ kind: "single", type: "image/jpeg" });
+    expect(log.draws).toEqual([{ from: 600, w: 600, h: 315 }]);
+  });
+
+  it("falls back to the original, with its reason, when the picture cannot be converted", async () => {
+    const broken = fakeEnv({ size: { width: 1200, height: 630 }, decodeFails: true });
+    const file = fileOf(jpeg(1200, 630), "image/jpeg", 500_000);
+    expect(await prepareImage(file, "social", broken.env)).toEqual({ kind: "original", file, type: "image/jpeg", reason: "failed" });
+    const animated = fileOf(png(800, 800, { animated: true }), "image/png", 500_000);
+    expect(await prepareImage(animated, "social", broken.env)).toMatchObject({ kind: "original", reason: "animated" });
+  });
+
+  it("the uploader warns when a sharing image went up unprocessed", () => {
+    const uploader = readFileSync("components/products/image-uploader.tsx", "utf8");
+    expect(uploader).toContain('purpose === "social" && p.kind === "original"');
+    expect(uploader).toContain("could not be optimised");
   });
 });

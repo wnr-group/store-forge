@@ -78,7 +78,7 @@ export function VariantPickerBlock({ node, context, blockId }: VariantPickerProp
                     key={val}
                     type="button"
                     onClick={() => handleSelect(option.name, val)}
-                    className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    className={`rounded-md border px-3 py-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 text-sm font-medium transition-colors ${
                       isSelected
                         ? "border-primary bg-primary text-primary-foreground"
                         : "border-border bg-background text-foreground hover:bg-muted"

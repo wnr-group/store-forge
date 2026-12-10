@@ -4,15 +4,19 @@ import { PublishedView } from "@/components/storefront/published-view";
 import { getStorefrontBasePath } from "@/lib/storefront/base-path";
 import { getPublicCollectionsApi } from "@/lib/api/endpoints/public-api";
 import { collectionsDocument } from "@/lib/storefront/documents";
-import { getPublicStorefront, getPublishedFrame } from "@/services/storefront.service";
+import { shareImageFromTheme, shareMetadata } from "@/lib/storefront/seo";
+import { getPublicStorefront, getPublishedFrame, getPublishedTheme } from "@/services/storefront.service";
 
 /** Every active collection of the store. */
 
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const store = await getPublicStorefront((await params).slug);
-  return store ? { title: `Collections | ${store.name}` } : { title: "Store not found" };
+  const { slug } = await params;
+  const store = await getPublicStorefront(slug);
+  if (!store) return { title: "Store not found" };
+  const title = "Collections";
+  return { title, ...shareMetadata({ title: `${title} | ${store.name}`, description: store.description, siteName: store.name, image: shareImageFromTheme(await getPublishedTheme(slug)) }) };
 }
 
 export default async function CollectionsPage({ params }: Params) {

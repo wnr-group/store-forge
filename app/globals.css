@@ -558,3 +558,61 @@
 }
 
 
+
+
+/*
+ * Storefront WhatsApp button. Bottom right (the cookie settings link and the bag notice are bottom left), under drawers,
+ * drawers. It rises above the phone and tablet bars of the Market and Sport looks, and is hidden while the cookie question is
+ * on screen, which uses the same corner. It is also hidden while the search panel or the account menu is open: those open from
+ * inside a header, whose own stacking level would leave the button painted over them.
+ */
+.sf-whatsapp {
+  position: fixed;
+  z-index: 40;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  border-radius: 9999px;
+  /* WhatsApp's darker green: the white icon keeps enough contrast on any theme. */
+  background: #128c7e;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+}
+.sf-whatsapp:focus-visible {
+  outline: 3px solid #128c7e;
+  outline-offset: 3px;
+}
+@media (max-width: 63.999rem) {
+  body:has([data-sf-buy-bar]) .sf-whatsapp {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+  body:has([data-sf-bottom-nav]) .sf-whatsapp {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+body:has([data-consent-question]) .sf-whatsapp,
+body:has([data-sf-overlay]) .sf-whatsapp {
+  display: none;
+}
+
+/*
+ * Storefront touch targets: on touch screens a small control answers to an area at least 44px square, without being drawn
+ * larger. Only for controls that are not themselves positioned (this makes them `relative`).
+ */
+@media (pointer: coarse) {
+  .sf-hit {
+    position: relative;
+  }
+  .sf-hit::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    translate: -50% -50%;
+  }
+}

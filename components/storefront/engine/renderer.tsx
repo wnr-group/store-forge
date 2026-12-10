@@ -17,6 +17,7 @@ import { withStoreBase } from "@/lib/storefront/paths";
 import { CartProvider } from "@/components/storefront/cart/cart-provider";
 import { CartChrome } from "@/components/storefront/cart/cart-drawer";
 import { WishlistProvider } from "@/components/storefront/wishlist/wishlist-provider";
+import { WhatsAppButton } from "@/components/storefront/whatsapp-button";
 
 /**
  * Resolves data-bound settings against store/resource context (AC-REN-016).
@@ -125,6 +126,7 @@ export function TemplateRenderer({ document, context, mode = "public" }: Templat
 
   const sections = doc.sections || {};
   const order = doc.order || Object.keys(sections);
+  const isCheckout = Object.values(sections).some((s) => s.type === "checkout");
 
   // Group templates (Phase 4 integration hooks)
   const groupHeader = enrichedContext.groupHeader as TemplateDocument | undefined;
@@ -240,6 +242,8 @@ export function TemplateRenderer({ document, context, mode = "public" }: Templat
           </footer>
         )}
         {cartChrome ? <CartChrome theme={enrichedContext.theme} /> : null}
+        {/* Nothing may compete with paying, so checkout has no chat button. */}
+        {isCheckout ? null : <WhatsAppButton theme={enrichedContext.theme} />}
       </div>
     </StorefrontContext.Provider>
   );
