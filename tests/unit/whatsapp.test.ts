@@ -122,6 +122,7 @@ describe("where the button sits", () => {
     expect(read("components/storefront/tracking/consent-banner.tsx")).toContain("<section data-consent-question");
     expect(read("components/storefront/engine/looks/market/header.tsx")).toContain("<nav data-sf-bottom-nav");
     expect(read("components/storefront/engine/looks/sport/main-product.tsx")).toContain("<div data-sf-buy-bar");
+    expect(read("components/storefront/cart/cart-page.tsx")).toContain("<div data-sf-buy-bar");
   });
 });
 

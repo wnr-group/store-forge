@@ -157,12 +157,17 @@ export function CheckoutButton({ className, onNavigate }: { className?: string; 
 }
 
 function CartToast({ theme }: { theme?: unknown }) {
-  const { toast, dismissToast } = useCart();
+  const { toast, dismissToast, pageHref } = useCart();
   if (!toast) return null;
   return (
     <div role="status" style={pageStyle(theme)} className="fixed bottom-6 left-4 z-[70] flex rounded-[var(--pg-panel-radius,0px)] max-w-[calc(100vw-2rem)] items-center gap-3 border border-border bg-white py-2.5 pl-4 pr-3 text-[15px] text-foreground shadow-[0_0_60px_rgba(31,28,25,0.08)] animate-in fade-in slide-in-from-bottom-2 duration-300 sm:left-8">
       <Check className="size-3.5 shrink-0 text-primary" strokeWidth={1.75} aria-hidden />
       <span className="min-w-0">{toast.message}</span>
+      {pageHref && toast.added ? (
+        <Link href="/cart" onClick={dismissToast} className="sf-hit ml-1 shrink-0 text-[13px] font-medium [text-transform:var(--pg-label-case,uppercase)] tracking-[var(--pg-label-track,0.14em)] underline underline-offset-4 decoration-border transition-colors hover:decoration-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+          View bag
+        </Link>
+      ) : null}
       <button type="button" onClick={dismissToast} aria-label="Dismiss" className="sf-hit ml-1 flex size-6 shrink-0 items-center justify-center text-[color:var(--sf-color-muted)] hover:text-foreground">
         <X className="size-3.5" strokeWidth={1.5} aria-hidden />
       </button>

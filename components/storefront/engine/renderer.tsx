@@ -12,7 +12,8 @@ import { publicImageUrl } from "@/lib/storage/paths";
 import { resolveBinding } from "@/lib/templates/engine/bindings";
 import { cardRatioCss, gridColumnsCss, themeToStyle } from "@/lib/templates/engine/theme-style";
 import { documentsCss } from "@/lib/editor/render";
-import { lookHasCart } from "./looks";
+import { lookCartStyle, lookHasCart } from "./looks";
+import { withStoreBase } from "@/lib/storefront/paths";
 import { CartProvider } from "@/components/storefront/cart/cart-provider";
 import { CartChrome } from "@/components/storefront/cart/cart-drawer";
 import { WishlistProvider } from "@/components/storefront/wishlist/wishlist-provider";
@@ -149,7 +150,7 @@ export function TemplateRenderer({ document, context, mode = "public" }: Templat
   const withCart = (node: React.ReactNode) =>
     cartEnabled ? (
       // Editor and theme preview keep their cart in memory only, so they never touch a shopper's saved bag.
-      <CartProvider storeSlug={store.slug} currency={typeof store.currency === "string" ? store.currency : "INR"} persist={activeMode === "public"}>
+      <CartProvider storeSlug={store.slug} currency={typeof store.currency === "string" ? store.currency : "INR"} persist={activeMode === "public"} pageHref={lookCartStyle(enrichedContext.theme) === "page" ? withStoreBase("/cart", typeof enrichedContext.basePath === "string" ? enrichedContext.basePath : undefined) : null}>
         <WishlistProvider storeSlug={store.slug} persist={activeMode === "public"}>
           {node}
         </WishlistProvider>

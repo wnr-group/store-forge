@@ -17,7 +17,7 @@ const initialsOf = (name: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join("") || "?";
 
-const ITEM = "group flex items-center gap-3 rounded-sm px-3 py-2.5 text-[14px] text-foreground/85 transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none";
+const ITEM = "group flex items-center gap-3 rounded-[min(var(--radius-sm),10px)] px-3 py-2.5 text-[14px] text-foreground/85 transition-colors hover:bg-muted hover:text-foreground focus-visible:bg-muted focus-visible:outline-none";
 
 /**
  * The account icon of a store header as a profile dropdown. Opening it asks who is signed in: a shopper sees their name, email and
@@ -79,7 +79,7 @@ export function AccountMenu({ storeSlug, className }: { storeSlug: string; class
           data-sf-overlay=""
           role="menu"
           aria-label="Account"
-          className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100svh-5.5rem)] origin-top overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-72 sm:origin-top-right animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 overflow-hidden rounded-md border border-border bg-white shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)] duration-150"
+          className="fixed inset-x-3 top-[4.5rem] z-50 max-h-[calc(100svh-5.5rem)] origin-top overflow-y-auto sm:absolute sm:inset-x-auto sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-72 sm:origin-top-right animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 overflow-hidden rounded-[min(var(--radius-md),16px)] border border-border bg-white shadow-[0_24px_60px_-20px_rgb(0_0_0/0.35)] duration-150"
           onClick={(e) => {
             if ((e.target as HTMLElement).closest("a")) close();
           }}
@@ -140,11 +140,11 @@ export function AccountMenu({ storeSlug, className }: { storeSlug: string; class
                 <p className="mt-1 text-[13px] leading-5 text-[color:var(--sf-color-muted)]">Sign in to follow your orders, save addresses and check out faster.</p>
               </div>
               <div className="grid gap-2">
-                <Link role="menuitem" href="/account/login" prefetch={false} className="flex h-11 items-center justify-center gap-2 rounded-md bg-primary text-[13px] font-medium uppercase tracking-[0.14em] text-primary-foreground transition-[filter] hover:brightness-110">
+                <Link role="menuitem" href="/account/login" prefetch={false} className="flex h-11 items-center justify-center gap-2 rounded-[min(var(--radius-md),12px)] bg-primary text-[13px] font-medium uppercase tracking-[0.14em] text-primary-foreground transition-[filter] hover:brightness-110">
                   <LogIn className="size-4" aria-hidden />
                   Sign in
                 </Link>
-                <Link role="menuitem" href="/account/register" prefetch={false} className="flex h-11 items-center justify-center gap-2 rounded-md border border-border text-[13px] font-medium uppercase tracking-[0.14em] transition-colors hover:border-foreground">
+                <Link role="menuitem" href="/account/register" prefetch={false} className="flex h-11 items-center justify-center gap-2 rounded-[min(var(--radius-md),12px)] border border-border text-[13px] font-medium uppercase tracking-[0.14em] transition-colors hover:border-foreground">
                   <UserPlus className="size-4" aria-hidden />
                   Create account
                 </Link>

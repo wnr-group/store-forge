@@ -58,6 +58,7 @@ import { draftsToCheck } from "@/lib/themes/editor/draft-checks";
 import { createFlusher, saveFailureMessage, type FlushResult } from "@/lib/themes/editor/flusher";
 import { restoredNotice, revisionsOf } from "@/lib/themes/editor/restore";
 import { productLayoutState, publicationStatus, refetchTemplateStatesOnOpen, refreshTemplateStates } from "@/lib/themes/refresh";
+import { historyShortcut, isTextEntry } from "@/lib/themes/editor/shortcuts";
 import { advanceHistory, canRedo, canUndo, clearHistory, mergeRestored, pruneHistory, redo, snapshotOf, undo, type Snapshot } from "@/lib/themes/editor/history";
 import { ProductCustomizer } from "./product-customizer";
 import { ProductPicker } from "./product-picker";
@@ -391,24 +392,20 @@ export function EditorShell({ init }: { init: EditorInit }) {
   );
 
   useEffect(() => {
-    // Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl+Y, unless a text field has focus (it keeps its own undo).
+    // Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z and Ctrl+Y, unless a text field has focus (it keeps its own undo). A checkbox, switch,
+    // slider or colour picker has no text to undo, so the shortcuts still work after using one. Keys pressed inside the
+    // preview are forwarded to this window by the preview frame (see DeviceScreen).
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.tagName))) return;
+      if (isTextEntry(e.target)) return;
       // "I" turns the inspector on and off.
       if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "i") {
         setInspector((v) => !v);
         return;
       }
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const k = e.key.toLowerCase();
-      if (k === "z") {
-        e.preventDefault();
-        (e.shiftKey ? redoRef : undoRef).current();
-      } else if (k === "y") {
-        e.preventDefault();
-        redoRef.current();
-      }
+      const action = historyShortcut(e);
+      if (!action) return;
+      e.preventDefault();
+      (action === "redo" ? redoRef : undoRef).current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -1403,7 +1400,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2 md:ml-0">
           <div className="flex items-center rounded-lg border bg-background p-0.5" role="group" aria-label="History">
             <Button variant="ghost" size="icon-sm" aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)" disabled={!canUndo(history) || !canEdit} onClick={undoEdit}><Undo2 aria-hidden /></Button>
-            <Button variant="ghost" size="icon-sm" aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo(history) || !canEdit} onClick={redoEdit}><Redo2 aria-hidden /></Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Redo (Ctrl+Shift+Z or Ctrl+Y)" title="Redo (Ctrl+Shift+Z or Ctrl+Y)" disabled={!canRedo(history) || !canEdit} onClick={redoEdit}><Redo2 aria-hidden /></Button>
           </div>
           <Button variant="ghost" size="sm" onClick={() => setVersionsOpen(true)} aria-label="Version history"><HistoryIcon aria-hidden /><span className="hidden lg:inline">History</span></Button>
           <Button variant="outline" size="sm" onClick={() => setPreviewing(true)}><Eye aria-hidden /><span className="hidden sm:inline">Preview</span></Button>
