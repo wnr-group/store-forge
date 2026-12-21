@@ -118,3 +118,75 @@ describe("customDomainFromHost", () => {
     expect(customDomainFromHost("www.electronics.com", "lvh.me:3000")).toBe("www.electronics.com");
   });
 });
+
+describe("customDomainsEnabled", () => {
+  it.each(["enabled", "ENABLED", "  enabled "])("%j turns custom domains on", async (value) => {
+    const { customDomainsEnabled } = await import("@/lib/tenant/host");
+    expect(customDomainsEnabled(value)).toBe(true);
+  });
+
+  it.each([undefined, null, "", "true", "1", "on", "disabled", "enabled-ish"])("%j leaves them off", async (value) => {
+    const { customDomainsEnabled } = await import("@/lib/tenant/host");
+    expect(customDomainsEnabled(value)).toBe(false);
+  });
+});
+
+describe("customDomainFromHost without a root domain", () => {
+  const on = { enabled: true };
+  const APP = "store-forge-rouge.vercel.app";
+
+  it.each([undefined, "", "  "])("is never a customer domain while the switch is off (root %j)", async (root) => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost("myspares.in", root, APP)).toBeNull();
+    expect(customDomainFromHost("myspares.in", root, APP, {})).toBeNull();
+    expect(customDomainFromHost("myspares.in", root, APP, { enabled: false })).toBeNull();
+  });
+
+  it.each([
+    ["myspares.in", "myspares.in"],
+    ["www.myspares.in", "www.myspares.in"],
+    ["MYSPARES.IN:443", "myspares.in"],
+    ["shop.example.co.uk.", "shop.example.co.uk"],
+  ])("%s is the customer domain %s once the switch is on", async (host, expected) => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost(host, undefined, APP, on)).toBe(expected);
+    expect(customDomainFromHost(host, "", APP, on)).toBe(expected);
+  });
+
+  it.each([
+    "store-forge-rouge.vercel.app", // production
+    "store-forge-git-feat-x-team.vercel.app", // branch alias
+    "store-forge-abc123-team.vercel.app", // preview deployment
+    "localhost:3000",
+    "x.localhost:3000",
+    "127.0.0.1:3000",
+    "[::1]:3000",
+    "lvh.me:3000",
+    "urban-zqkod2.lvh.me:3000",
+    "",
+    "not a host",
+    "singlelabel",
+  ])("%j is never a customer domain, even with the switch on", async (host) => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost(host, undefined, APP, on)).toBeNull();
+  });
+
+  it("never treats the app's own host or a missing host as a customer domain", async () => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    expect(customDomainFromHost("app.example.org", undefined, "app.example.org", on)).toBeNull();
+    expect(customDomainFromHost("APP.example.org:443", undefined, "app.example.org", on)).toBeNull();
+    expect(customDomainFromHost(null, undefined, APP, on)).toBeNull();
+    expect(customDomainFromHost(undefined, undefined, APP, on)).toBeNull();
+  });
+
+  it("changes nothing when a root domain is set: the root domain's rules apply either way", async () => {
+    const { customDomainFromHost } = await import("@/lib/tenant/host");
+    for (const options of [undefined, { enabled: false }, on]) {
+      expect(customDomainFromHost("www.electronics.com", "store-forge.com", undefined, options)).toBe("www.electronics.com");
+      expect(customDomainFromHost("store-forge.com", "store-forge.com", undefined, options)).toBeNull();
+      expect(customDomainFromHost("urban-nest-zqkod2.store-forge.com", "store-forge.com", undefined, options)).toBeNull();
+      expect(customDomainFromHost("lvh.me:3000", "lvh.me:3000", undefined, options)).toBeNull();
+      expect(customDomainFromHost("shop.lvh.me:3000", "lvh.me:3000", undefined, options)).toBeNull();
+    }
+  });
+});
