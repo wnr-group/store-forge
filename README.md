@@ -59,6 +59,7 @@ docs/         Detailed documentation
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon key (same page) |
    | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` |
    | `NEXT_PUBLIC_ROOT_DOMAIN` | `lvh.me:3000` locally, `store-forge.com` in production. Empty turns off store subdomains |
+   | `CUSTOM_DOMAINS` | Server only, optional. `enabled` serves customers' own verified domains (e.g. `myspares.in`) when `NEXT_PUBLIC_ROOT_DOMAIN` is empty. Empty or anything else leaves it off |
    | `API_BASE_URL` | Server only. API address, `http://localhost:4000/api/v1` locally |
    | `AUTH_BFF_SECRET` | Server only. 32+ characters, the **same value** as in the API. Generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 

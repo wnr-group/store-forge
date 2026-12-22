@@ -57,20 +57,32 @@ export function storeSlugFromHost(host: string | null | undefined, rootDomain: s
 }
 
 /**
+ * Whether customers' own domains are served on a deployment that has no root domain (CUSTOM_DOMAINS, a server-only setting read
+ * when a request arrives). Only the value "enabled" turns it on; anything else, including an unset variable, leaves it off.
+ */
+export const customDomainsEnabled = (value: string | null | undefined): boolean => value?.trim().toLowerCase() === "enabled";
+
+/**
  * The custom domain a request arrived on (`www.electronics.com`), or null when the host is the platform's own (the root domain, any
- * subdomain of it, `*.vercel.app` previews, `localhost`, an IP address) or no root domain is configured. Without a root domain the
- * deployment is a single host, so no host is a customer's domain.
+ * subdomain of it, `*.vercel.app` production, alias and preview hosts, `localhost`, an IP address, `lvh.me`, the app's own host).
+ *
+ * Detection is on when a root domain is configured, or, on a deployment with no root domain, only when `options.enabled` says so
+ * (CUSTOM_DOMAINS=enabled). With neither, the deployment is a single host and no host is a customer's domain. The switch changes
+ * nothing when a root domain is set: the root domain's rules apply either way.
  *
  * Like the store label this is only a HINT for which storefront to render: the API answers for verified domains of active stores
  * only, and the result grants nothing.
  */
-export function customDomainFromHost(host: string | null | undefined, rootDomain: string | null | undefined, appHost?: string | null): string | null {
-  if (!host || !rootDomain) return null;
+export function customDomainFromHost(host: string | null | undefined, rootDomain: string | null | undefined, appHost?: string | null, options?: { enabled?: boolean }): string | null {
+  if (!host) return null;
+  const root = (rootDomain ?? "").trim().toLowerCase().replace(/^\.+/, "").replace(/:\d+$/, "");
+  if (!root && !options?.enabled) return null;
   const h = host.trim().toLowerCase().replace(/:\d+$/, "").replace(/\.$/, "");
-  const root = rootDomain.trim().toLowerCase().replace(/^\.+/, "").replace(/:\d+$/, "");
-  if (!root || !isDomainName(h)) return null;
-  if (h === root || h.endsWith(`.${root}`)) return null;
+  if (!isDomainName(h)) return null;
+  if (root && (h === root || h.endsWith(`.${root}`))) return null;
   if (h.endsWith(".vercel.app") || h.endsWith(".localhost")) return null;
+  // Without a root domain nothing else says that `lvh.me` (local development) is the platform's own.
+  if (!root && (h === "lvh.me" || h.endsWith(".lvh.me"))) return null;
   const app = appHost?.trim().toLowerCase().replace(/:\d+$/, "");
   if (app && h === app) return null;
   return h;

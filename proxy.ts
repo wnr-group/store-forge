@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { customDomainFromHost, HOST_ROUTED_HEADER, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
+import { customDomainFromHost, customDomainsEnabled, HOST_ROUTED_HEADER, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
 import { resolveCustomDomain, resolveStoreHost, type ResolvedStoreHost } from "@/lib/tenant/resolve-host";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -27,15 +27,26 @@ function rewriteToStorefront(request: NextRequest, slug: string) {
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
+/** The platform's own origin (NEXT_PUBLIC_APP_URL), where sign-in and the dashboard live when a store has no generated address. Null unless it is a plain http(s) URL. */
+const platformOrigin = (url: string | undefined) => {
+  try {
+    const u = url ? new URL(url) : null;
+    return u && (u.protocol === "https:" || u.protocol === "http:") ? u.origin : null;
+  } catch {
+    return null;
+  }
+};
+
 const unavailable = () => new NextResponse("Service temporarily unavailable. Please try again shortly.", { status: 503, headers: { "retry-after": "10" } });
 
 /**
  * A request on a customer's own domain (`www.electronics.com`). It resolves to the SAME store as the generated address: the API only
  * answers for a verified domain of an active store, the domain is never an authorisation, and it never creates a tenant or a store.
- * The public storefront is served here; sign-in and the dashboard stay on the store's generated address, because session cookies
- * are per host.
+ * The public storefront is served here; sign-in and the dashboard never are, because session cookies are per host. They go to the
+ * store's generated address or, on a deployment with no root domain (so no generated address), to the platform's own origin, and
+ * are never rewritten into the storefront.
  */
-async function serveCustomDomain(request: NextRequest, domain: string, root: string | undefined) {
+async function serveCustomDomain(request: NextRequest, domain: string, root: string | undefined, appUrl: string | undefined) {
   if (request.nextUrl.pathname === DOMAIN_PROBE_PATH) return NextResponse.next();
   let store: ResolvedStoreHost | null;
   try {
@@ -48,6 +59,10 @@ async function serveCustomDomain(request: NextRequest, domain: string, root: str
   if (isSubdomainAppPath(pathname)) {
     const generated = storefrontUrl(store.slug, root, store.publicId);
     if (generated) return NextResponse.redirect(new URL(`${pathname}${search}`, generated), 308);
+    // No generated address (no root domain): the platform's own origin. Temporary (307), so a browser never keeps it if a root domain is added later.
+    const platform = platformOrigin(appUrl);
+    if (platform) return NextResponse.redirect(new URL(`${pathname}${search}`, platform), 307);
+    return new NextResponse("Not available on this domain.", { status: 404 });
   }
   return rewriteToStorefront(request, store.slug);
 }
@@ -70,8 +85,9 @@ export async function proxy(request: NextRequest) {
 
   const label = storeSlugFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN);
   if (!label) {
-    const custom = customDomainFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN, hostnameOf(process.env.NEXT_PUBLIC_APP_URL));
-    if (custom) return serveCustomDomain(request, custom, process.env.NEXT_PUBLIC_ROOT_DOMAIN);
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const custom = customDomainFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN, hostnameOf(appUrl), { enabled: customDomainsEnabled(process.env.CUSTOM_DOMAINS) });
+    if (custom) return serveCustomDomain(request, custom, process.env.NEXT_PUBLIC_ROOT_DOMAIN, appUrl);
   }
   if (label) {
     // <store>-<publicId>.<root domain> (or the older <store>.<root domain>). The host only SELECTS a store: the public id

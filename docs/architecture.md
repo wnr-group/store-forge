@@ -64,5 +64,6 @@ The browser uploads images straight to Supabase Storage using one-time signed UR
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public | `apikey` header on browser uploads |
 | `NEXT_PUBLIC_APP_URL` | Public | Origin of this app |
 | `NEXT_PUBLIC_ROOT_DOMAIN` | Public | Root domain for store subdomains. Empty disables subdomain routing |
+| `CUSTOM_DOMAINS` | Server | Optional. `enabled` serves customers' own verified domains when no root domain is set. Read per request |
 
 See `.env.example` for descriptions.

@@ -40,15 +40,22 @@ organization's primary store and other stores' dashboards cannot be opened separ
 ## Custom domains in `proxy.ts`
 
 * `customDomainFromHost()` (`lib/tenant/host.ts`) says whether a host is a customer's domain: not the root domain, not a subdomain of it,
-  not `*.vercel.app`, not `localhost`/an IP, and only when `NEXT_PUBLIC_ROOT_DOMAIN` is set.
+  not `*.vercel.app` (production, alias and preview hosts), not `localhost`/`lvh.me`/an IP, and not the app's own host
+  (`NEXT_PUBLIC_APP_URL`). It is on when `NEXT_PUBLIC_ROOT_DOMAIN` is set, or, on a deployment without a root domain, only when
+  `CUSTOM_DOMAINS=enabled` (server-only, read per request; `customDomainsEnabled()`). With neither, nothing is a customer domain. A
+  host is only a candidate: the API decides, and it answers only for verified domains of active stores. So a customer's domain such as
+  `myspares.in` can be served without buying or configuring a platform domain.
 * `resolveCustomDomain()` (`lib/tenant/resolve-host.ts`) asks `GET /public/domains/:domain`. Unknown -> 404 page text; API down -> 503.
   A hit rewrites to the same `/s/<slug>` storefront as the generated address.
-* `/login`, `/dashboard` etc. on a custom domain redirect to the generated address (308).
+* `/login`, `/dashboard` etc. on a custom domain redirect to the generated address (308), query string kept. With no root domain there
+  is no generated address, so they redirect to the platform's own origin (`NEXT_PUBLIC_APP_URL`, origin only) with a temporary 307; if that is not a valid http(s) URL the
+  answer is a 404. They are never rewritten into the storefront. Unknown domains answer 404 before any redirect. Sign-in and the dashboard
+  on the platform origin work as on any single-host deployment (the organization's primary store).
 * The generated address redirects reads to the primary domain only when the API reports `redirectDomain` (the store opted in AND the domain is
   verified and live). The value must be a plain domain name or it is ignored.
 * `app/.well-known/storeforge-domain/route.ts` answers `{"service":"storeforge"}` on every host: the API's routing probe requests it over HTTPS.
 
 ## Tests
 
-`tests/unit/proxy.test.ts` (custom domains and redirect), `host.test.ts`, `resolve-host.test.ts`, `workspace-api.test.ts`,
+`tests/unit/proxy.test.ts` (custom domains, including `CUSTOM_DOMAINS` without a root domain, and redirect), `host.test.ts`, `resolve-host.test.ts`, `workspace-api.test.ts`,
 `tenant-context-api.test.ts`, `active-store-header.test.ts`, `stores-service.test.ts`.
