@@ -5,7 +5,7 @@ import { EditorShell, type EditorInit } from "@/components/themes/editor/editor-
 import { ROUTES } from "@/config/app";
 import { canManageStore } from "@/lib/auth/permissions";
 import { toFailure } from "@/lib/errors";
-import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
+import { getStoreAddress } from "@/lib/tenant/request";
 import { requireWorkspaceCan } from "@/lib/tenant/context";
 import { ThemeQueryProvider } from "@/lib/themes/queries";
 import type { ProductPreview, ThemeKind } from "@/lib/themes/types";
@@ -56,12 +56,14 @@ export default async function ThemeEditorPage({ searchParams }: Props) {
     }
   }
 
+  const address = await getStoreAddress({ slug: data.store.slug, publicId: active.tenant.publicId });
   const init: EditorInit = {
     tenantId: active.tenant.id,
     canManage: canManageStore(active),
     storeSlug: data.store.slug,
-    storeHost: storefrontHost(data.store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId),
-    storeUrl: storefrontUrl(data.store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId),
+    storeHost: address.host,
+    storeUrl: address.url,
+    storeBase: address.basePath,
     themeName: current.theme?.name ?? null,
     pages: pages.map((p) => ({ id: p.id, kind: p.kind, name: p.name })),
     pageId: chosen.id,

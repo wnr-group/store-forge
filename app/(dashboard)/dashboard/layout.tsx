@@ -28,7 +28,7 @@ import { AppError } from "@/lib/errors";
 import { storefrontHost, storefrontUrl } from "@/lib/tenant/host";
 import { requireWorkspace } from "@/lib/tenant/context";
 import { hasStoreHost } from "@/lib/tenant/open-store";
-import { getRequestStoreSlug, isMainHostRequest } from "@/lib/tenant/request";
+import { getRequestStoreSlug, getStoreAddress, isMainHostRequest } from "@/lib/tenant/request";
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Server-side gate for every dashboard page: validated user, DB-verified
@@ -53,7 +53,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     tenants: tenants.filter((t) => !onStoreHost || t.tenant.id === active.tenant.id).map((t) => ({ id: t.tenant.id, name: t.tenant.name, role: t.role })),
   };
   const role = ROLE_LABELS[active.role];
-  const storeUrl = store ? storefrontUrl(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId) : null;
+  const address = store ? await getStoreAddress({ slug: store.slug, publicId: active.tenant.publicId }) : null;
+  // On the store's own domain the store is this very address's root, even with no root domain configured.
+  const storeUrl = store ? (address?.kind === "custom-domain" ? address.url : storefrontUrl(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId)) : null;
   const accountLink = (
     <DropdownMenuItem render={<Link href={ROUTES.settings} />}>
       <Settings aria-hidden /> Account settings
@@ -99,7 +101,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonVariants({ variant: "outline", size: "sm" })}
-                  title={`Open ${storefrontHost(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId)}`}
+                  title={`Open ${address?.host ?? storefrontHost(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId)}`}
                 >
                   <ExternalLink aria-hidden /> <span className="hidden sm:inline">View store</span>
                   <span className="sr-only sm:hidden">View store</span>

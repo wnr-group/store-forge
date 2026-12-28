@@ -1,4 +1,5 @@
 import { RESERVED_SLUGS, ROUTES } from "@/config/app";
+import { sharedStoreBase } from "@/lib/storefront/paths";
 
 /**
  * Subdomain routing: <store-slug>.<root domain>. Pure so the proxy and the tests share it.
@@ -132,3 +133,30 @@ export function storefrontHost(slug: string, rootDomain: string | null | undefin
   return root ? `${label}.${root}` : label;
 }
 
+/** What kind of address an admin request arrived on: the platform's shared address, a generated store host, or a customer's own domain. */
+export type StoreAddressKind = "platform" | "store-host" | "custom-domain";
+
+/** Where a store is reached from the request the admin is on: its link, the host to show, and the path its pages hang under. */
+export type StoreAddress = {
+  kind: StoreAddressKind;
+  /** What a "visit the store" link opens: a full URL, or a path on the current address. */
+  url: string;
+  /** What to show as the store's address. */
+  host: string;
+  /** "" when the store is at the root of the current address (store host, custom domain); `/s/{slug}` on the platform's shared address. Prefix for in-store paths such as `/products/x`. */
+  basePath: string;
+};
+
+/**
+ * The store's address as seen from the request the admin is on. Pure: the caller works out `kind` (see getStoreAddress in request.ts).
+ * - platform: unchanged (the generated store URL when a root domain is set, else the shared `/s/{slug}` path).
+ * - store-host: unchanged link and host; in-store paths carry no `/s/{slug}` (the store is at the root of its own host).
+ * - custom-domain: the store is the root of the very address the admin is on, so the link is `/` and the host shown is that address.
+ */
+export function storeAddress(o: { slug: string; publicId?: string | null; rootDomain?: string | null; kind: StoreAddressKind; requestHost?: string | null }): StoreAddress {
+  const generated = storefrontUrl(o.slug, o.rootDomain, o.publicId);
+  const host = storefrontHost(o.slug, o.rootDomain, o.publicId);
+  if (o.kind === "custom-domain") return { kind: o.kind, url: "/", host: o.requestHost?.trim().toLowerCase() || host, basePath: "" };
+  if (o.kind === "store-host") return { kind: o.kind, url: generated ?? "/", host, basePath: "" };
+  return { kind: o.kind, url: generated ?? sharedStoreBase(o.slug), host, basePath: sharedStoreBase(o.slug) };
+}
