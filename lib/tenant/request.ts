@@ -18,17 +18,37 @@ export async function getRequestStoreSlug(): Promise<string | null> {
 }
 
 /**
- * True when the request's own Host is a store host (<store>.<root domain>). Unlike `getRequestStoreSlug` this does not depend on the
- * proxy's header, so it is the safe test for "must this request be sent to a store host?": a wrong "no" would bounce an owner who is
- * already on their store host back to the main site's redirect, in a loop.
+ * True when the request is for a store's own address: a store host (<store>.<root domain>) by its Host, or a customer's own domain by the
+ * proxy's trusted store header (the proxy sets it only for a domain the API verified, and removes any copy the browser sent). The Host test
+ * does not depend on the proxy's header, so it stays the safe test for "must this request be sent to a store host?": a wrong "no" would
+ * bounce an owner who is already on their store host back to the main site's redirect, in a loop. The header only ADDS the custom-domain
+ * case, where the Host is not under the root domain; a request without it is judged by its Host alone, exactly as before.
+ *
+ * This is what makes sign-in admit only members of the store on such an address (see loginAction).
  */
 export async function isStoreHostRequest(): Promise<boolean> {
   try {
     const host = (await headers()).get("host");
-    return storeSlugFromHost(host, process.env.NEXT_PUBLIC_ROOT_DOMAIN) !== null;
+    if (storeSlugFromHost(host, process.env.NEXT_PUBLIC_ROOT_DOMAIN) !== null) return true;
   } catch {
     return false;
   }
+  return (await getRequestStoreSlug()) !== null;
+}
+
+/**
+ * True when the request arrived on a customer's OWN domain: the proxy vouched for a store (its trusted header) and the Host is not one of the
+ * generated store hosts under the root domain. Used where the two kinds of address must be told apart, e.g. a server action may not redirect
+ * on a custom domain (see loginAction).
+ */
+export async function isCustomDomainRequest(): Promise<boolean> {
+  try {
+    const host = (await headers()).get("host");
+    if (storeSlugFromHost(host, process.env.NEXT_PUBLIC_ROOT_DOMAIN) !== null) return false;
+  } catch {
+    return false;
+  }
+  return (await getRequestStoreSlug()) !== null;
 }
 
 /**

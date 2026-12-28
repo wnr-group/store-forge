@@ -47,15 +47,30 @@ organization's primary store and other stores' dashboards cannot be opened separ
   `myspares.in` can be served without buying or configuring a platform domain.
 * `resolveCustomDomain()` (`lib/tenant/resolve-host.ts`) asks `GET /public/domains/:domain`. Unknown -> 404 page text; API down -> 503.
   A hit rewrites to the same `/s/<slug>` storefront as the generated address.
-* `/login`, `/dashboard` etc. on a custom domain redirect to the generated address (308), query string kept. With no root domain there
-  is no generated address, so they redirect to the platform's own origin (`NEXT_PUBLIC_APP_URL`, origin only) with a temporary 307; if that is not a valid http(s) URL the
-  answer is a 404. They are never rewritten into the storefront. Unknown domains answer 404 before any redirect. Sign-in and the dashboard
-  on the platform origin work as on any single-host deployment (the organization's primary store).
+* **Sign-in and the dashboard are served on the custom domain itself** (`myspares.in/login`, `/dashboard/*`, `/no-workspace`:
+  `isCustomDomainAppPath()`), never redirected, with or without a root domain, so the address does not change from the storefront through
+  sign-in, the dashboard and sign-out. The proxy sets the trusted `x-sf-store` header from the verified-domain answer (it deletes any copy the
+  browser sent first), and from there everything is the same as on a generated store host: the workspace is the member's store with that slug,
+  a non-member is refused at sign-in and sent to `/no-workspace`, the API checks membership on every call. The domain has its own session
+  (cookies are host-only, so it is separate from the generated address's). `/admin`, `/signup`, `/onboarding` and the main-site hops
+  (`/auth/handoff`, `/auth/open-store`) are NOT served there: they fall through to the storefront, so the platform-admin area stays on the
+  main domain. Unknown domains answer 404 and an API outage 503, for these paths too.
+* `isStoreHostRequest()` (`lib/tenant/request.ts`) is true for a store host by its Host, and for a custom domain by the proxy's trusted header,
+  so sign-in admits only members of that store on both. `loginAction` does not `redirect()` on a custom domain: it returns the path and the form
+  loads it with a full page load (`isCustomDomainRequest()`), because Next renders a server action's redirect from the server's own origin, where the
+  proxy cannot tell which domain it was.
+* **Shared origin.** The storefront and the dashboard now share one hostname. The analytics tags (GA4, Meta Pixel) load only inside the storefront
+  layout (`app/s/[slug]/layout.tsx`, after consent) and never on `/login` or `/dashboard`, and no storefront or dashboard component injects raw
+  HTML. Even so, a compromised third-party tag or a future script-injection bug in the storefront would run in the same origin as a signed-in
+  administrator, whose session cookie is HttpOnly (not readable) but can still be used by same-origin requests. Keep third-party scripts out of
+  the dashboard, and treat any new storefront script or raw-HTML feature as a risk to the dashboard too.
+* Not supported on a custom domain: switching to another store of the organization (the store switcher opens the other store's generated
+  address, or does nothing on a deployment without one) and the links that are built from the root domain.
 * The generated address redirects reads to the primary domain only when the API reports `redirectDomain` (the store opted in AND the domain is
   verified and live). The value must be a plain domain name or it is ignored.
 * `app/.well-known/storeforge-domain/route.ts` answers `{"service":"storeforge"}` on every host: the API's routing probe requests it over HTTPS.
 
 ## Tests
 
-`tests/unit/proxy.test.ts` (custom domains, including `CUSTOM_DOMAINS` without a root domain, and redirect), `host.test.ts`, `resolve-host.test.ts`, `workspace-api.test.ts`,
+`tests/unit/proxy.test.ts` (custom domains, including `CUSTOM_DOMAINS` without a root domain, and redirect), `host.test.ts`, `store-host-request.test.ts`, `custom-domain-login.test.ts`, `resolve-host.test.ts`, `workspace-api.test.ts`,
 `tenant-context-api.test.ts`, `active-store-header.test.ts`, `stores-service.test.ts`.

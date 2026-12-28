@@ -9,7 +9,7 @@ import { logEvent } from "@/lib/observability/log";
 import { AppError } from "@/lib/errors";
 import { getActiveStore, getActiveTenant } from "@/lib/tenant/context";
 import { storefrontHost } from "@/lib/tenant/host";
-import { isMainHostRequest, isStoreHostRequest } from "@/lib/tenant/request";
+import { isCustomDomainRequest, isMainHostRequest, isStoreHostRequest } from "@/lib/tenant/request";
 import { safeNextPath } from "@/lib/utils/redirect";
 import { changePasswordSchema, loginSchema, registerSchema } from "@/lib/validations/auth";
 import { parseInput } from "@/lib/validations/parse";
@@ -29,8 +29,16 @@ async function ownStoreHost(): Promise<string | null> {
   }
 }
 
-export async function loginAction(input: unknown, next?: string): Promise<ActionResult> {
+/**
+ * On success this redirects, except on a customer's own domain, where it returns `{ ok: true, data: { redirectTo } }` and the sign-in form loads
+ * that path as a normal page request. A redirect() inside a server action makes Next render the destination from the server's own origin, a
+ * request the proxy cannot tie to the domain, so the dashboard would be rendered without the store the domain names (for someone who belongs to
+ * several workspaces: the wrong one). A real page load goes through the proxy with the browser's own Host, so the dashboard opens for this domain's
+ * store and the address never changes. Store hosts and the main site keep redirecting, exactly as before.
+ */
+export async function loginAction(input: unknown, next?: string): Promise<ActionResult<{ redirectTo: string }>> {
   let destination: string;
+  let customDomain = false;
   try {
     const values = parseInput(loginSchema, input);
     // The API rate limits the attempt itself (same limits as before) before it checks the password.
@@ -41,6 +49,7 @@ export async function loginAction(input: unknown, next?: string): Promise<Action
     // Both kinds of host judge who is signing in, so the account's kind is needed.
     const onStoreHost = await isStoreHostRequest();
     const onMainHost = await isMainHostRequest();
+    customDomain = await isCustomDomainRequest();
     const identity = await authService.signIn(values, !target || onStoreHost || onMainHost);
     // The main site's sign-in is for platform administrators (and for a new customer with no store yet, who resumes onboarding). Someone who
     // already belongs to a store has no workspace here: their dashboard is on their own store host, so say where it is.
@@ -68,6 +77,7 @@ export async function loginAction(input: unknown, next?: string): Promise<Action
     return failure;
   }
   logEvent("info", "login", { outcome: "ok" });
+  if (customDomain) return { ok: true, data: { redirectTo: destination } };
   redirect(destination);
 }
 

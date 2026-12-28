@@ -24,11 +24,15 @@ export function LoginForm({ next }: { next?: string }) {
   const onSubmit = handleSubmit((values) => {
     setFormError(null);
     startTransition(async () => {
-      // On success the action redirects; it only returns on failure.
+      // On success the action redirects, except on a customer's own domain, where it returns the path to load (see loginAction).
       const result = await loginAction(values, next);
       if (result && !result.ok) {
         setFormError(result.error);
         toast.error(result.error);
+      } else if (result?.ok && result.data?.redirectTo) {
+        const to = result.data.redirectTo;
+        // A path on this same address only; a full page load, so the proxy sees the domain the browser used.
+        if (to.startsWith("/") && !to.startsWith("//") && !to.includes("\\")) window.location.assign(to);
       }
     });
   });
