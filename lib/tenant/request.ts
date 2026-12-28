@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import { isStoreLabel, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
+import { isStoreLabel, storeAddress, storeSlugFromHost, STORE_HEADER, type StoreAddress, type StoreAddressKind } from "@/lib/tenant/host";
 
 /**
  * The store named by the request's host (<store>.<root domain>), or null on the main domain.
@@ -63,4 +63,20 @@ export async function isMainHostRequest(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/**
+ * The current store's address for the request the admin is on (see storeAddress). One place decides platform / store host / custom domain, using
+ * the same tests as isCustomDomainRequest, so no component needs to look at the Host itself.
+ */
+export async function getStoreAddress(store: { slug: string; publicId?: string | null }): Promise<StoreAddress> {
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN;
+  let requestHost: string | null = null;
+  try {
+    requestHost = (await headers()).get("host");
+  } catch {
+    // outside a request: treated as the platform address
+  }
+  const kind: StoreAddressKind = (await isCustomDomainRequest()) ? "custom-domain" : storeSlugFromHost(requestHost, rootDomain) !== null ? "store-host" : "platform";
+  return storeAddress({ slug: store.slug, publicId: store.publicId, rootDomain, kind, requestHost });
 }

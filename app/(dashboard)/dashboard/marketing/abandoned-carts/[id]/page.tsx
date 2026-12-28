@@ -14,6 +14,7 @@ import { formatDateTime } from "@/lib/format-date";
 import { CART_STATUS } from "@/lib/marketing/labels";
 import { formatMoney } from "@/lib/money";
 import { storefrontUrl } from "@/lib/tenant/host";
+import { getStoreAddress } from "@/lib/tenant/request";
 import { requireWorkspaceCan } from "@/lib/tenant/context";
 import { getAbandonedCart } from "@/services/marketing.service";
 
@@ -34,7 +35,9 @@ export default async function AbandonedCartPage({ params }: { params: Promise<{ 
   const s = CART_STATUS[cart.status];
   // The API gives the path; the address of the store is this app's to know.
   const token = cart.recoveryPath?.split("recover=")[1];
-  const origin = store ? storefrontUrl(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId) : null;
+  // A link sent to a shopper needs an absolute origin: the store's own domain when the admin is on it, else the generated store address.
+  const address = store ? await getStoreAddress({ slug: store.slug, publicId: active.tenant.publicId }) : null;
+  const origin = store ? (address?.kind === "custom-domain" ? `https://${address.host}` : storefrontUrl(store.slug, process.env.NEXT_PUBLIC_ROOT_DOMAIN, active.tenant.publicId)) : null;
   const link = token && origin ? `${origin}/cart?recover=${token}` : null;
   const canManage = canManageMarketing(active);
 

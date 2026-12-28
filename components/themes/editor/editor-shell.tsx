@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { withStoreBase } from "@/lib/storefront/paths";
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowLeft, ArrowLeftToLine, ChevronRight, CircleAlert, Eye, FolderTree, Globe, History as HistoryIcon, Layers, LayoutGrid, Loader2, Monitor, Package, Palette, Plus, Redo2, Rocket, Smartphone, SlidersHorizontal, SquareDashedMousePointer, Tablet, Undo2, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -100,8 +101,10 @@ export type EditorInit = {
   storeSlug: string;
   /** The store's public address for display, e.g. "urban-nest-zqkod2.store-forge.com". */
   storeHost: string;
-  /** The address that opens the live store (https://...), or null where no root domain is configured. */
-  storeUrl: string | null;
+  /** The address that opens the live store: a full URL, or a path (`/s/{slug}` on the shared address, `/` on the store's own domain). */
+  storeUrl: string;
+  /** Prefix of the store's in-store paths on the admin's address: "" on the store's own address, `/s/{slug}` on the platform's. */
+  storeBase: string;
   themeName: string | null;
   pages: Pick<TemplateSummary, "id" | "kind" | "name">[];
   pageId: string;
@@ -814,7 +817,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
       });
       toast.success(result.published ? "Product customization published successfully" : "Product customization was already up to date", {
         description: layout === "pending" ? "The shared product page layout still has unpublished changes. Use the Publish button at the top to publish it separately." : entry.name,
-        action: { label: "View product", onClick: () => window.open(`/s/${init.storeSlug}/products/${entry.slug}`, "_blank", "noopener") },
+        action: { label: "View product", onClick: () => window.open(withStoreBase(`/products/${entry.slug}`, init.storeBase), "_blank", "noopener") },
       });
     } catch (error) {
       if (error instanceof ActionError && error.code === "CONFLICT") {
@@ -1020,7 +1023,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
         setDeploymentOpen("publish");
       } else {
         toast.success(publishedMessage(0, 0), {
-          action: { label: "View store", onClick: () => window.open(init.storeUrl ?? `/s/${result.storeSlug}`, "_blank", "noopener") },
+          action: { label: "View store", onClick: () => window.open(init.storeUrl, "_blank", "noopener") },
         });
       }
       void refreshEntries();
@@ -1632,7 +1635,7 @@ export function EditorShell({ init }: { init: EditorInit }) {
         onClose={() => setDeploymentOpen(null)}
         deployment={deploymentOpen === "publish" ? lastPublish : liveDeployment}
         host={init.storeHost}
-        url={init.storeUrl ?? `/s/${init.storeSlug}`}
+        url={init.storeUrl}
         preview={deploymentOpen ? <ThemeFrame document={frameDocument} device="desktop" mode="preview" cropHeight={288} {...frameProps} /> : null}
         pendingChanges={deploymentOpen === "publish" ? dirtyCount > 0 : publication === "unpublished"}
         canPublish={init.canManage && status !== "conflict" && status !== "invalid"}
