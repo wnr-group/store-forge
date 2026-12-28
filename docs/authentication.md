@@ -22,7 +22,7 @@ Next.js --(server-to-server)--> POST /auth/login | /auth/logout | /auth/refresh,
 
 - The browser never calls the API for authentication and never sees a token.
 - The API sets the session cookie (`sb-<ref>-auth-token`, optionally chunked). This app relays it and reads it with a small local decoder (`lib/auth/nest-api.ts`).
-- Cookies are `HttpOnly`, `SameSite=Lax` and host-only: one set per store host.
+- Cookies are `HttpOnly`, `SameSite=Lax` and host-only: one set per store host. A customer's own domain (`myspares.in`) is a host like any other: its sign-in and dashboard run on that host with their own session, and sign-in there admits only members of the domain's store (see `docs/multi-store.md`, "Custom domains in `proxy.ts`").
 - Login rate limiting is applied by the API.
 
 ## Where the code lives

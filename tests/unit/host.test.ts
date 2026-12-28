@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { splitStoreLabel, storeSlugFromHost, storefrontHost, storefrontUrl } from "@/lib/tenant/host";
+import { isCustomDomainAppPath, isSubdomainAppPath, splitStoreLabel, storeSlugFromHost, storefrontHost, storefrontUrl } from "@/lib/tenant/host";
 
 describe("storeSlugFromHost", () => {
   it.each([
@@ -188,5 +188,26 @@ describe("customDomainFromHost without a root domain", () => {
       expect(customDomainFromHost("lvh.me:3000", "lvh.me:3000", undefined, options)).toBeNull();
       expect(customDomainFromHost("shop.lvh.me:3000", "lvh.me:3000", undefined, options)).toBeNull();
     }
+  });
+});
+
+describe("isCustomDomainAppPath", () => {
+  it.each(["/login", "/login/", "/dashboard", "/dashboard/products", "/dashboard/stores/abc/domains", "/no-workspace"])("%s is the app on a custom domain", (path) => {
+    expect(isCustomDomainAppPath(path)).toBe(true);
+  });
+
+  // The platform-only routes, and the hops that exist only to move a session between hosts, are never the app on a customer's domain.
+  it.each(["/", "/products", "/admin", "/admin/organizations", "/signup", "/onboarding", "/auth/handoff", "/auth/open-store", "/auth/sign-out", "/account/login", "/loginx", "/dashboards", "/dashboard-evil", "/s/shop/dashboard", "//evil.test/dashboard"])(
+    "%s is not (the storefront serves it, or nothing does)",
+    (path) => {
+      expect(isCustomDomainAppPath(path)).toBe(false);
+    },
+  );
+
+  it("is a strict subset of what a generated store host serves as its app", () => {
+    for (const path of ["/login", "/dashboard", "/dashboard/x", "/no-workspace", "/auth/handoff", "/auth/open-store", "/admin", "/products"]) {
+      if (isCustomDomainAppPath(path)) expect(isSubdomainAppPath(path), path).toBe(true);
+    }
+    expect(isSubdomainAppPath("/auth/handoff")).toBe(true); // the generated host keeps them
   });
 });

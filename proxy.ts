@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { customDomainFromHost, customDomainsEnabled, HOST_ROUTED_HEADER, isSubdomainAppPath, storefrontUrl, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
+import { customDomainFromHost, customDomainsEnabled, HOST_ROUTED_HEADER, isCustomDomainAppPath, isSubdomainAppPath, storeSlugFromHost, STORE_HEADER } from "@/lib/tenant/host";
 import { resolveCustomDomain, resolveStoreHost, type ResolvedStoreHost } from "@/lib/tenant/resolve-host";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -27,26 +27,18 @@ function rewriteToStorefront(request: NextRequest, slug: string) {
   return NextResponse.rewrite(url, { request: { headers } });
 }
 
-/** The platform's own origin (NEXT_PUBLIC_APP_URL), where sign-in and the dashboard live when a store has no generated address. Null unless it is a plain http(s) URL. */
-const platformOrigin = (url: string | undefined) => {
-  try {
-    const u = url ? new URL(url) : null;
-    return u && (u.protocol === "https:" || u.protocol === "http:") ? u.origin : null;
-  } catch {
-    return null;
-  }
-};
-
 const unavailable = () => new NextResponse("Service temporarily unavailable. Please try again shortly.", { status: 503, headers: { "retry-after": "10" } });
 
 /**
  * A request on a customer's own domain (`www.electronics.com`). It resolves to the SAME store as the generated address: the API only
  * answers for a verified domain of an active store, the domain is never an authorisation, and it never creates a tenant or a store.
- * The public storefront is served here; sign-in and the dashboard never are, because session cookies are per host. They go to the
- * store's generated address or, on a deployment with no root domain (so no generated address), to the platform's own origin, and
- * are never rewritten into the storefront.
+ * The public storefront is served here, and so are sign-in, that store's dashboard and the no-workspace notice (isCustomDomainAppPath), so
+ * the browser stays on the customer's own address from the storefront through sign-in, the dashboard and sign-out. Session cookies are
+ * host-only, so the domain has its own session, exactly as a generated store host has. The store header is set ONLY from the verified-domain
+ * answer above (any copy the browser sent was removed in proxy()), and it is what makes the dashboard act for this domain's store alone:
+ * membership is still checked by the API on every request. /admin, /signup and /onboarding are not served from here: they are the storefront's.
  */
-async function serveCustomDomain(request: NextRequest, domain: string, root: string | undefined, appUrl: string | undefined) {
+async function serveCustomDomain(request: NextRequest, domain: string) {
   if (request.nextUrl.pathname === DOMAIN_PROBE_PATH) return NextResponse.next();
   let store: ResolvedStoreHost | null;
   try {
@@ -55,14 +47,9 @@ async function serveCustomDomain(request: NextRequest, domain: string, root: str
     return unavailable();
   }
   if (!store) return new NextResponse("This domain is not connected to a store.", { status: 404 });
-  const { pathname, search } = request.nextUrl;
-  if (isSubdomainAppPath(pathname)) {
-    const generated = storefrontUrl(store.slug, root, store.publicId);
-    if (generated) return NextResponse.redirect(new URL(`${pathname}${search}`, generated), 308);
-    // No generated address (no root domain): the platform's own origin. Temporary (307), so a browser never keeps it if a root domain is added later.
-    const platform = platformOrigin(appUrl);
-    if (platform) return NextResponse.redirect(new URL(`${pathname}${search}`, platform), 307);
-    return new NextResponse("Not available on this domain.", { status: 404 });
+  if (isCustomDomainAppPath(request.nextUrl.pathname)) {
+    request.headers.set(STORE_HEADER, store.slug);
+    return updateSession(request);
   }
   return rewriteToStorefront(request, store.slug);
 }
@@ -87,7 +74,7 @@ export async function proxy(request: NextRequest) {
   if (!label) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL;
     const custom = customDomainFromHost(request.headers.get("host"), process.env.NEXT_PUBLIC_ROOT_DOMAIN, hostnameOf(appUrl), { enabled: customDomainsEnabled(process.env.CUSTOM_DOMAINS) });
-    if (custom) return serveCustomDomain(request, custom, process.env.NEXT_PUBLIC_ROOT_DOMAIN, appUrl);
+    if (custom) return serveCustomDomain(request, custom);
   }
   if (label) {
     // <store>-<publicId>.<root domain> (or the older <store>.<root domain>). The host only SELECTS a store: the public id

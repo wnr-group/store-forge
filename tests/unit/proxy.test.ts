@@ -237,13 +237,15 @@ describe("custom domains (proxy)", () => {
     expect((await proxy(withHost("www.electronics.com"))).status).toBe(503);
   });
 
-  it("keeps sign-in and the dashboard on the generated address, where the session cookies live", async () => {
+  it("serves sign-in and the dashboard on the custom domain itself, as the store the verified domain names", async () => {
     for (const path of ["/login", "/dashboard", "/dashboard/products"]) {
-      const res = await proxy(withHost("www.electronics.com", path));
-      expect(res.status).toBe(308);
-      const to = new URL(location(res)!);
-      expect(to.host).toBe("urban-zqkod2.lvh.me:3000");
-      expect(to.pathname).toBe(path);
+      const req = new NextRequest(`http://www.electronics.com${path}`, { headers: { host: "www.electronics.com" } });
+      const res = await proxy(req);
+      expect(res.status, path).not.toBe(308);
+      expect(res.headers.get("x-middleware-rewrite"), path).toBeNull();
+      if (path === "/login") expect(res.headers.get("location")).toBeNull();
+      else expect(new URL(res.headers.get("location")!).host).toBe("www.electronics.com"); // signed out: to /login on the same host
+      expect(res.headers.get("x-middleware-request-x-sf-store") ?? req.headers.get("x-sf-store")).toBe("urban");
     }
   });
 
@@ -406,40 +408,68 @@ describe("custom domains without a root domain (CUSTOM_DOMAINS)", () => {
       expect(rewrittenPath(await proxy(withHost("myspares.in", "/products")))).toBe("/s/prj-motors/products"); // an outage is not remembered
     });
 
-    it.each(["/login", "/dashboard", "/dashboard/products", "/no-workspace", "/auth/open-store", "/auth/handoff"])(
-      "sends %s to the platform's own origin with a temporary (307) redirect, never into the storefront",
+    it.each(["/login", "/dashboard", "/dashboard/products", "/no-workspace"])(
+      "serves %s on myspares.in itself: no redirect, no rewrite, and the store header names the verified store",
       async (path) => {
-        const res = await proxy(withHost("myspares.in", path));
-        expect(res.status).toBe(307); // no generated address without a root domain: not permanent, so a browser never keeps it
+        const req = withHost("myspares.in", path, "GET", path === "/login" ? {} : { cookie: SESSION });
+        const res = await proxy(req);
+        expect(res.status).toBe(200);
+        expect(res.headers.get("location")).toBeNull();
         expect(rewrittenPath(res)).toBeNull();
-        const to = new URL(res.headers.get("location")!);
-        expect(to.origin).toBe(`https://${PLATFORM}`);
-        expect(to.pathname).toBe(path);
+        expect(req.headers.get("x-sf-store")).toBe("prj-motors");
+        expect(res.headers.get("x-middleware-request-x-sf-store")).toBe("prj-motors"); // what the page and the server actions receive
+        expect(hostRouted(res)).toBe(false); // the dashboard's links are at the root of the address, so there is no storefront marker
+        expect(apiCalls()).toEqual(["http://api.test/api/v1/public/domains/myspares.in"]); // only the domain lookup, nothing from the platform
       },
     );
 
-    it.each(["POST", "PUT", "PATCH", "DELETE", "HEAD"])("redirects a %s to an app path to the platform's origin (307, which keeps the method), keeping path and query", async (method) => {
-      for (const path of ["/login", "/dashboard/products", "/no-workspace", "/auth/open-store", "/auth/handoff"]) {
-        const res = await proxy(withHost("myspares.in", `${path}?next=%2Fdashboard%2Forders&x=1`, method));
-        expect(res.status, `${method} ${path}`).toBe(307);
+    it.each(["POST", "PUT", "PATCH", "DELETE", "HEAD"])("serves a %s to an app path in place too (server actions are POSTs), with the store header", async (method) => {
+      for (const path of ["/login", "/dashboard/products", "/no-workspace"]) {
+        const req = withHost("myspares.in", `${path}?x=1`, method, path === "/login" ? {} : { cookie: SESSION }); // a signed-in /login is sent on to the dashboard, below
+        const res = await proxy(req);
+        expect(res.headers.get("location"), `${method} ${path}`).toBeNull();
         expect(rewrittenPath(res), `${method} ${path}`).toBeNull();
-        expect(res.headers.get("location"), `${method} ${path}`).toBe(`https://${PLATFORM}${path}?next=%2Fdashboard%2Forders&x=1`);
+        expect(res.headers.get("x-middleware-request-x-sf-store"), `${method} ${path}`).toBe("prj-motors");
       }
-      expect(apiCalls().every((u) => u.endsWith("/public/domains/myspares.in"))).toBe(true); // only the domain lookup, no store data or session
     });
 
-    it("uses only the ORIGIN of NEXT_PUBLIC_APP_URL, however many path, query, hash or credentials it carries", async () => {
-      for (const [url, origin] of [
-        ["https://app.example.org:8443/base/path?x=1#top", "https://app.example.org:8443"],
-        ["https://app.example.org/some/where/", "https://app.example.org"],
-        ["http://localhost:3000/", "http://localhost:3000"],
-        ["https://user:secret@app.example.org/base", "https://app.example.org"],
-      ] as const) {
-        vi.stubEnv("NEXT_PUBLIC_APP_URL", url);
-        const res = await proxy(withHost("myspares.in", "/dashboard/orders?page=2"));
-        expect(res.status, url).toBe(307);
-        expect(res.headers.get("location"), url).toBe(`${origin}/dashboard/orders?page=2`);
+    it("resolves two custom domains to their own stores, with no domain written in the code", async () => {
+      for (const [host, slug] of [["myspares.in", "prj-motors"], ["www.myspares.in", "prj-motors"], ["shop.zeta.example", "zeta-home"]] as const) {
+        const req = withHost(host, "/dashboard", "GET", { cookie: SESSION });
+        const res = await proxy(req);
+        expect(res.status, host).toBe(200);
+        expect(req.headers.get("x-sf-store"), host).toBe(slug);
       }
+    });
+
+    it("sets the store header only from the verified-domain lookup: a forged header is replaced, never trusted", async () => {
+      const req = withHost("myspares.in", "/dashboard", "GET", { cookie: SESSION, "x-sf-store": "zeta-home", "x-sf-host-routed": "1" });
+      const res = await proxy(req);
+      expect(req.headers.get("x-sf-store")).toBe("prj-motors");
+      expect(res.headers.get("x-middleware-request-x-sf-store")).toBe("prj-motors");
+      expect(req.headers.get("x-sf-host-routed")).toBeNull();
+      expect(res.headers.get("x-middleware-request-x-sf-host-routed")).toBeNull();
+    });
+
+    it("never lets a forged store header through on a domain that is not connected", async () => {
+      const req = withHost("evilmyspares.in", "/dashboard", "GET", { cookie: SESSION, "x-sf-store": "prj-motors" });
+      const res = await proxy(req);
+      expect(res.status).toBe(404);
+      expect(res.headers.get("x-middleware-request-x-sf-store")).toBeNull();
+    });
+
+    it("answers 503 for an app path when the domain cannot be resolved, and passes nothing through", async () => {
+      api.mockRejectedValueOnce(new Error("network down"));
+      const res = await proxy(withHost("myspares.in", "/dashboard", "GET", { cookie: SESSION }));
+      expect(res.status).toBe(503);
+      expect(res.headers.get("x-middleware-request-x-sf-store")).toBeNull();
+    });
+
+    it.each(["/auth/open-store", "/auth/handoff"])("does not serve %s on a custom domain: it is a main-site hop, so it falls through to the storefront", async (path) => {
+      const req = withHost("myspares.in", path);
+      const res = await proxy(req);
+      expect(rewrittenPath(res)).toBe(`/s/prj-motors${path}`);
+      expect(req.headers.get("x-sf-store")).toBeNull();
     });
 
     it("never treats the app URL's own host (with a port or a path) as a customer domain", async () => {
@@ -451,44 +481,57 @@ describe("custom domains without a root domain (CUSTOM_DOMAINS)", () => {
       expect(api).not.toHaveBeenCalled();
     });
 
-    it("keeps the query string on the redirect", async () => {
-      const res = await proxy(withHost("myspares.in", "/login?next=%2Fdashboard%2Forders&x=1"));
-      expect(new URL(res.headers.get("location")!).search).toBe("?next=%2Fdashboard%2Forders&x=1");
-      expect(new URL((await proxy(withHost("myspares.in", "/auth/handoff?code=abc"))).headers.get("location")!).search).toBe("?code=abc");
+    it("keeps the query string and the custom hostname when a signed-out visitor is sent to sign in", async () => {
+      const res = await proxy(withHost("myspares.in", "/dashboard/orders?page=2"));
+      const to = new URL(res.headers.get("location")!);
+      expect(to.host).toBe("myspares.in");
+      expect(to.pathname).toBe("/login");
+      expect(to.searchParams.get("next")).toBe("/dashboard/orders?page=2");
+    });
+
+    it("keeps a signed-in visitor on the custom domain: /login goes on to /dashboard there", async () => {
+      const to = new URL((await proxy(withHost("myspares.in", "/login", "GET", { cookie: SESSION }))).headers.get("location")!);
+      expect(to.host).toBe("myspares.in");
+      expect(to.pathname).toBe("/dashboard");
     });
 
     it("cannot be sent to another host by a crafted path: every path ends at exactly one known place", async () => {
-      // [request path, redirect to this path on the platform origin | null, storefront rewrite path | null]
-      const cases: [string, string | null, string | null][] = [
-        ["//evil.test/dashboard", null, "/s/prj-motors//evil.test/dashboard"], // not an app path: stays inside the store, no redirect at all
-        ["/login/../../evil.test", null, "/s/prj-motors/evil.test"], // normalised away by the URL parser before the proxy sees it
-        ["/login/%2e%2e/%2e%2e/evil.test", null, "/s/prj-motors/evil.test"],
-        ["/dashboard@evil.test", null, "/s/prj-motors/dashboard@evil.test"],
-        ["/dashboard//evil.test", "/dashboard//evil.test", null], // an app path: the target is still the platform origin
-        ["/dashboard\\evil.test", "/dashboard/evil.test", null], // a backslash is a slash in an http path
-        ["/login//evil.test/", "/login//evil.test/", null],
+      // [request path, served as an app path of this domain | rewritten into the store at this path]
+      const cases: [string, true | string][] = [
+        ["//evil.test/dashboard", "/s/prj-motors//evil.test/dashboard"], // not an app path: stays inside the store
+        ["/login/../../evil.test", "/s/prj-motors/evil.test"], // normalised away by the URL parser before the proxy sees it
+        ["/login/%2e%2e/%2e%2e/evil.test", "/s/prj-motors/evil.test"],
+        ["/dashboard@evil.test", "/s/prj-motors/dashboard@evil.test"],
+        ["/dashboard//evil.test", true], // an app path: still this domain
+        ["/dashboard\\evil.test", true], // a backslash is a slash in an http path
+        ["/login//evil.test/", true],
       ];
-      for (const [path, redirectPath, rewrite] of cases) {
-        const res = await proxy(withHost("myspares.in", path));
-        if (redirectPath !== null) {
-          expect(res.status, path).toBe(307);
-          expect(res.headers.get("location"), path).toBe(`https://${PLATFORM}${redirectPath}`);
+      for (const [path, expected] of cases) {
+        const req = withHost("myspares.in", path);
+        const res = await proxy(req);
+        const to = res.headers.get("location");
+        if (to) expect(new URL(to).host, path).toBe("myspares.in"); // never another host
+        if (expected === true) {
           expect(rewrittenPath(res), path).toBeNull();
+          expect(req.headers.get("x-sf-store"), path).toBe("prj-motors");
         } else {
           expect(res.status, path).toBe(200);
-          expect(res.headers.get("location"), path).toBeNull();
-          expect(rewrittenPath(res), path).toBe(rewrite);
+          expect(to, path).toBeNull();
+          expect(rewrittenPath(res), path).toBe(expected);
+          expect(req.headers.get("x-sf-store"), path).toBeNull();
         }
       }
     });
 
-    it("does not redirect to a platform origin that is missing or not http(s): it answers 404", async () => {
+    it("does not depend on NEXT_PUBLIC_APP_URL any more: app paths are served even when it is missing or not http(s)", async () => {
       for (const url of ["", "not a url", "ftp://store-forge-rouge.vercel.app", "javascript:alert(1)"]) {
         vi.stubEnv("NEXT_PUBLIC_APP_URL", url);
-        const res = await proxy(withHost("myspares.in", "/dashboard"));
-        expect(res.status, url).toBe(404);
+        const req = withHost("myspares.in", "/dashboard", "GET", { cookie: SESSION });
+        const res = await proxy(req);
+        expect(res.status, url).toBe(200);
         expect(res.headers.get("location"), url).toBeNull();
         expect(rewrittenPath(res), url).toBeNull();
+        expect(req.headers.get("x-sf-store"), url).toBe("prj-motors");
       }
     });
 
@@ -541,7 +584,8 @@ describe("custom domains without a root domain (CUSTOM_DOMAINS)", () => {
       vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://store-forge-git-feat-x-team.vercel.app");
       expect(rewrittenPath(await proxy(withHost("myspares.in", "/products")))).toBe("/s/prj-motors/products");
       expect((await proxy(withHost(PLATFORM, "/dashboard"))).headers.get("location")).toContain("/login");
-      expect(new URL((await proxy(withHost("myspares.in", "/dashboard"))).headers.get("location")!).origin).toBe("https://store-forge-git-feat-x-team.vercel.app");
+      const dash = await proxy(withHost("myspares.in", "/dashboard"));
+      expect(new URL(dash.headers.get("location")!).host).toBe("myspares.in"); // the sign-in redirect stays on the custom domain, not the preview host
     });
   });
 
@@ -561,22 +605,28 @@ describe("custom domains without a root domain (CUSTOM_DOMAINS)", () => {
       vi.stubEnv("NEXT_PUBLIC_ROOT_DOMAIN", "lvh.me:3000");
       vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://lvh.me:3000");
     });
-    it.each(["enabled", ""])("CUSTOM_DOMAINS=%j changes nothing: app paths still go to the generated address, never the platform origin", async (value) => {
+    it.each(["enabled", ""])("CUSTOM_DOMAINS=%j: sign-in and the dashboard are served on the custom domain too, never sent to the generated address", async (value) => {
       vi.stubEnv("CUSTOM_DOMAINS", value);
-      const res = await proxy(withHost("myspares.in", "/dashboard/products?x=1"));
-      expect(res.status).toBe(308);
-      const to = new URL(res.headers.get("location")!);
-      expect(to.host).toBe("prj-motors-6mehjr.lvh.me:3000");
-      expect(to.pathname + to.search).toBe("/dashboard/products?x=1");
+      for (const path of ["/login", "/dashboard/products?x=1"]) {
+        const req = withHost("myspares.in", path, "GET", { cookie: SESSION });
+        const res = await proxy(req);
+        const to = res.headers.get("location");
+        if (path === "/login") expect(new URL(to!).host + new URL(to!).pathname).toBe("myspares.in/dashboard"); // a signed-in visitor goes on to the dashboard, on this domain
+        else expect(to, path).toBeNull();
+        expect(rewrittenPath(res), path).toBeNull();
+        if (path !== "/login") expect(req.headers.get("x-sf-store")).toBe("prj-motors");
+      }
       expect(rewrittenPath(await proxy(withHost("myspares.in", "/products")))).toBe("/s/prj-motors/products");
     });
 
-    it("keeps the permanent (308) redirect to the generated address for every method, and never uses the platform origin", async () => {
+    it("never answers an app path with a redirect to the generated address, for any method", async () => {
       vi.stubEnv("CUSTOM_DOMAINS", "enabled");
       for (const method of ["GET", "POST", "HEAD"]) {
-        const res = await proxy(withHost("myspares.in", "/login?next=%2Fdashboard", method));
-        expect(res.status, method).toBe(308);
-        expect(res.headers.get("location"), method).toBe("http://prj-motors-6mehjr.lvh.me:3000/login?next=%2Fdashboard");
+        const req = withHost("myspares.in", "/login?next=%2Fdashboard", method);
+        const res = await proxy(req);
+        expect(res.status, method).toBe(200);
+        expect(res.headers.get("location"), method).toBeNull();
+        expect(req.headers.get("x-sf-store"), method).toBe("prj-motors");
       }
     });
   });

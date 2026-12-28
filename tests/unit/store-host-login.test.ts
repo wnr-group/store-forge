@@ -14,7 +14,7 @@ const redirect = vi.fn((url: string) => {
 vi.mock("next/navigation", () => ({ redirect: (u: string) => redirect(u) }));
 vi.mock("@/services/auth.service", () => ({ signIn: (...a: unknown[]) => signIn(...a), signOut: () => signOut(), register: vi.fn(), changePassword: vi.fn() }));
 vi.mock("@/lib/tenant/context", () => ({ getActiveTenant: () => getActiveTenant(), getActiveStore: () => getActiveStore() }));
-vi.mock("@/lib/tenant/request", () => ({ isStoreHostRequest: async () => storeHost, isMainHostRequest: async () => mainHost }));
+vi.mock("@/lib/tenant/request", () => ({ isStoreHostRequest: async () => storeHost, isMainHostRequest: async () => mainHost, isCustomDomainRequest: async () => false }));
 
 const creds = { email: "a@b.co", password: "pw" };
 const redirected = async (p: Promise<unknown>) => p.then(() => null, (e: { url?: string }) => e.url ?? null);

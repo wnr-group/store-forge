@@ -45,6 +45,16 @@ export function isSubdomainAppPath(pathname: string): boolean {
   return ["/login", "/dashboard", "/no-workspace", ROUTES.handoff, ROUTES.openStore].some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/**
+ * On a customer's OWN domain (`myspares.in`) the app is only sign-in, that store's dashboard and the no-workspace notice. The platform-only
+ * routes (/admin, /signup, /onboarding) are deliberately absent, and so are the two hops that exist only to move a session between hosts
+ * (the handoff and open-store routes): the domain's own sign-in makes the session right here, so nothing is handed over. Everything
+ * else on the domain is the public storefront.
+ */
+export function isCustomDomainAppPath(pathname: string): boolean {
+  return ["/login", "/dashboard", "/no-workspace"].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 export function storeSlugFromHost(host: string | null | undefined, rootDomain: string | null | undefined): string | null {
   if (!host || !rootDomain) return null;
   const h = host.trim().toLowerCase();
